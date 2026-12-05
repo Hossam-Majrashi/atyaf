@@ -15,6 +15,8 @@ abstract interface class LibraryRepository {
   void removeApplication(String id);
   void removeProfile(String id);
   List<Map<String, dynamic>> history(String profileId);
+  List<Map<String, dynamic>> openLaunches([String? profileId]);
+  String get stateVersion;
   void recordLaunch(Map<String, dynamic> record);
   List<Map<String, dynamic>> get errors;
   void recordError(Map<String, dynamic> record);

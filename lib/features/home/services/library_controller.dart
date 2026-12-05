@@ -37,9 +37,13 @@ class LibraryController extends ChangeNotifier {
     profilesService = ProfileService(repository, runtime);
     launcher = LauncherService(repository, runtime, processes);
     logs = LogService(runtime, diagnostics: diagnostics);
+    _lastSnapshot = _captureSnapshot();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       processes.reconcile();
-      notifyListeners();
+      final next = _captureSnapshot();
+      if (next != _lastSnapshot) {
+        notifyListeners();
+      }
     });
   }
   final LibraryRepository repository;
@@ -62,6 +66,32 @@ class LibraryController extends ChangeNotifier {
   late final LogService logs;
   late final Timer timer;
   String? selectedId;
+  late String _lastSnapshot;
+  bool _disposed = false;
+
+  String _captureSnapshot() {
+    final openIds = repository
+        .openLaunches()
+        .map((record) => record['profileId'])
+        .whereType<String>()
+        .toSet()
+        .toList()
+      ..sort();
+    final active = [
+      for (final id in openIds)
+        '$id:${processes.isRunning(id)}:${processes.pidFor(id)}',
+    ].join(',');
+    return '${repository.stateVersion}|$selectedId|$active';
+  }
+
+  @override
+  void notifyListeners() {
+    if (_disposed) {
+      return;
+    }
+    _lastSnapshot = _captureSnapshot();
+    super.notifyListeners();
+  }
   List<Application> get applications => repository.applications;
   Application? get selected {
     final items = applications;
@@ -156,6 +186,10 @@ class LibraryController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
     timer.cancel();
     super.dispose();
   }

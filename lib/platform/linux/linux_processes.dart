@@ -51,16 +51,27 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
             10;
   }
 
+  static final String? _bootId = _readBootId();
+
+  static String? _readBootId() {
+    try {
+      return File('/proc/sys/kernel/random/boot_id').readAsStringSync().trim();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
   static String? identity(int pid) {
+    final boot = _bootId;
+    if (boot == null) {
+      return null;
+    }
     try {
       final stat = File('/proc/$pid/stat').readAsStringSync();
       final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
       if (fields.first == 'Z') {
         return null;
       }
-      final boot = File('/proc/sys/kernel/random/boot_id')
-          .readAsStringSync()
-          .trim();
       return '$boot:${fields[19]}';
     } on FileSystemException {
       return null;
@@ -68,7 +79,7 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
   }
 
   Map<String, dynamic>? active(String id) {
-    for (final record in repository.history(id)) {
+    for (final record in repository.openLaunches(id)) {
       if (record['stop'] == null && matches(id, record)) {
         return record;
       }
@@ -95,7 +106,7 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
       identity(record['supervisorPid'] as int) == record['supervisorIdentity'];
 
   bool supervisionPending(String profileId) =>
-      repository.history(profileId).any(ownsPendingStreams);
+      repository.openLaunches(profileId).any(ownsPendingStreams);
 
   @override
   bool isRunning(String profileId) =>
@@ -104,14 +115,17 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
   int? pidFor(String profileId) => active(profileId)?['pid'] as int?;
   @override
   void reconcile() {
-    for (final profile in repository.profiles) {
-      for (final r in repository.history(profile.id)) {
-        if (r['stop'] == null &&
-            !children.containsKey(profile.id) &&
-            !ownsPendingStreams(r) &&
-            !matches(profile.id, r)) {
-          journal.interrupted(r['id'] as String);
-        }
+    final profileIds = repository.profiles.map((p) => p.id).toSet();
+    for (final r in repository.openLaunches()) {
+      final profileId = r['profileId'];
+      if (profileId is! String || !profileIds.contains(profileId)) {
+        continue;
+      }
+      if (r['stop'] == null &&
+          !children.containsKey(profileId) &&
+          !ownsPendingStreams(r) &&
+          !matches(profileId, r)) {
+        journal.interrupted(r['id'] as String);
       }
     }
   }
@@ -203,6 +217,9 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
         }
         if (hostState(profile.id) == null) {
           process.kill();
+          await Future.wait(
+            streams,
+          ).timeout(const Duration(seconds: 2), onTimeout: () => <void>[]).catchError((_) => <void>[]);
           children.remove(profile.id);
           throw StateError(
             'Host bridge failed to launch; inspect logs in $directory',

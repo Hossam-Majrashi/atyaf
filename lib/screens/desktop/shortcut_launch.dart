@@ -9,9 +9,12 @@ Future<bool> launchDesktopShortcut(
   String profileId, {
   List<String> loginArguments = const [],
 }) async {
-  final profile = library.repository.profiles.firstWhere(
-    (profile) => profile.id == profileId,
-  );
+  final profile = library.repository.profiles
+      .where((profile) => profile.id == profileId)
+      .firstOrNull;
+  if (profile == null) {
+    throw StateError('Profile not found: $profileId');
+  }
   Future<void> activateExisting() async {
     if (loginArguments.isNotEmpty) return;
     final processes = library.processes;
@@ -24,9 +27,12 @@ Future<bool> launchDesktopShortcut(
     await activateExisting();
     return true;
   }
-  final application = library.repository.applications.firstWhere(
-    (application) => application.id == profile.applicationId,
-  );
+  final application = library.repository.applications
+      .where((application) => application.id == profile.applicationId)
+      .firstOrNull;
+  if (application == null) {
+    throw StateError('Application not found: ${profile.applicationId}');
+  }
   if (await library.launcher.approval(profile, application) != null) {
     return false;
   }

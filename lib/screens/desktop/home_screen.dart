@@ -47,9 +47,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.launchProfileId != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => perform(() async {
-          final profile = library.repository.profiles.firstWhere(
-            (v) => v.id == widget.launchProfileId,
-          );
+          final profile = library.repository.profiles
+              .where((v) => v.id == widget.launchProfileId)
+              .firstOrNull;
+          if (profile == null) {
+            throw StateError('Profile not found: ${widget.launchProfileId}');
+          }
           library.select(profile.applicationId);
           await launch(profile, loginArguments: widget.loginArguments);
         }),
@@ -491,9 +494,12 @@ class _HomeScreenState extends State<HomeScreen> {
     bool restart = false,
     List<String> loginArguments = const [],
   }) async {
-    final app = library.repository.applications.firstWhere(
-      (v) => v.id == profile.applicationId,
-    );
+    final app = library.repository.applications
+        .where((v) => v.id == profile.applicationId)
+        .firstOrNull;
+    if (app == null) {
+      return;
+    }
     final review = await library.launcher.approval(profile, app);
     if (!mounted) {
       return;
@@ -727,9 +733,12 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Future<void> createShortcut(Profile profile) async {
-    final application = library.repository.applications.firstWhere(
-      (application) => application.id == profile.applicationId,
-    );
+    final application = library.repository.applications
+        .where((application) => application.id == profile.applicationId)
+        .firstOrNull;
+    if (application == null) {
+      return;
+    }
     await library.entries.create(application, profile);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

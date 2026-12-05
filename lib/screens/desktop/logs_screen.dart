@@ -182,6 +182,15 @@ class _LogOutputState extends State<_LogOutput> {
     widget.path,
     widget.profileId,
   );
+
+  @override
+  void didUpdateWidget(_LogOutput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path ||
+        oldWidget.profileId != widget.profileId) {
+      preview = widget.library.logs.read(widget.path, widget.profileId);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);

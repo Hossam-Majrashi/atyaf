@@ -21,6 +21,9 @@ class LinuxRepository implements LibraryRepository {
     db.execute(
       "CREATE INDEX IF NOT EXISTS launches_profile ON launches(json_extract(payload, '\$.profileId'))",
     );
+    db.execute(
+      "CREATE INDEX IF NOT EXISTS launches_open ON launches(json_extract(payload, '\$.profileId')) WHERE json_extract(payload, '\$.stop') IS NULL",
+    );
   }
   static Database openDatabase(String path) {
     open.overrideFor(
@@ -165,6 +168,28 @@ class LinuxRepository implements LibraryRepository {
       )
       .map((row) => decodeRecord(row['payload'] as String))
       .toList();
+
+  @override
+  List<Map<String, dynamic>> openLaunches([String? profileId]) {
+    final rows = profileId == null
+        ? db.select(
+            "SELECT payload FROM launches WHERE json_extract(payload, '\$.stop') IS NULL ORDER BY rowid DESC",
+          )
+        : db.select(
+            "SELECT payload FROM launches WHERE json_extract(payload, '\$.profileId')=? AND json_extract(payload, '\$.stop') IS NULL ORDER BY rowid DESC",
+            [profileId],
+          );
+    return rows.map((row) => decodeRecord(row['payload'] as String)).toList();
+  }
+
+  @override
+  String get stateVersion {
+    final dataVersion =
+        db.select('PRAGMA data_version').single.values.single as int;
+    final changes =
+        db.select('SELECT total_changes()').single.values.single as int;
+    return '$dataVersion:$changes';
+  }
   @override
   void recordLaunch(Map<String, dynamic> record) => _save('launches', record);
   @override
