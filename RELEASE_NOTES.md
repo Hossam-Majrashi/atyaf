@@ -1,18 +1,14 @@
-# Atyaf 1.2.14 — أطياف
+# Atyaf 1.2.15 — أطياف
 
 ## العربية
 
-- **استيراد وتحديث البرامج:** يدعم أطياف ZIP وTAR بالإضافة إلى TAR المضغوط بـ Gzip وXZ وBzip2 وZstandard، بما في ذلك الاختصارات مثل `.tgz`. يعرض منتقي الملفات الصيغ المدعومة. لملف AppImage اختر **ملف AppImage**، ولصيغة مثل 7z أو RAR فك الضغط ثم اختر **مجلد البرنامج**.
-- **اختيار بطاقة الرسوميات:** خيار **تفضيل بطاقة NVIDIA ‏(PRIME)** يضيف إعدادات NVIDIA إلى بيئة الحساب بعد الموافقة والحفظ. أعد تشغيل البرنامج لتطبيقها. في PCSX2 اختر Vulkan وبطاقة NVIDIA داخل إعدادات الرسوميات. هذا الخيار لا يفرض استخدام 100٪ من البطاقة ولا يغيّر أي حساب تلقائيًا.
-
-لا تُشغّل الملفات أثناء الاستيراد. يتطلب ZIP صلاحيات التنفيذ الأصلية ولا يقبل الروابط الرمزية. تظل النسخ الاحتياطية بصيغة TAR المضغوط كما كانت.
+- **عزل `HOME` وحسابات Electron:** يدعم أطياف الآن توسيع `{profile}` داخل مسارات الملف الشخصي مع ضبط صلاحية `0700` لمجلد `HOME` المُدار، وإضافة خيار **عزل مجلد HOME** اختياريًا في محرر الحساب (مع تحذير من طلب تسجيل الدخول مجددًا وعدم توفر ملفات مثل `.gitconfig` و`.ssh` داخله، ودون تعديل أي حساب حالي تلقائيًا). كما يضيف خيار `--password-store=basic` الاختياري لتطبيقات Electron/Chromium عند الرغبة في فصلها عن Keyring المشترك.
+- **الواجهة والأداء والاستقرار:** إصلاح تسرب لون التحديد في شريط البرامج وحوارات التمرير، وتخفيت الأزرار المعطّلة بشفافية من نفس لوحة الألوان، وتحسين الأداء عبر فهرس جزئي غير مدمّر للعمليات المفتوحة وتخزين `boot_id` مؤقتًا وعدم تحديث الواجهة كل ثانية إلا عند تغيّر الحالة فعليًا.
 
 ## English
 
-- **Application import and updates:** Atyaf supports ZIP, TAR, and TAR compressed with Gzip, XZ, Bzip2, or Zstandard, including short extensions such as `.tgz`. The file chooser filters to supported formats. Use **AppImage file** for AppImages; unpack formats such as 7z or RAR and choose **Application folder**.
-- **Graphics adapter choice:** **Prefer NVIDIA (PRIME)** sets NVIDIA launch environment variables for one profile after confirmation and save. Restart the application to apply. In PCSX2, choose Vulkan and select the NVIDIA adapter in Graphics settings. This option does not force 100% GPU utilization or change profiles automatically.
-
-Importing never runs archive contents. ZIP imports require stored Unix executable bits and reject symbolic links. Backup exports remain compressed TAR.
+- **Profile `HOME` isolation and Electron credential store:** Atyaf now expands `{profile}` inside profile paths with `0700` permissions for managed `HOME` directories, adds an optional **Isolate HOME folder** helper in the profile editor (warning about re-authentication and unavailable host dotfiles such as `.gitconfig` and `.ssh`, without altering existing profiles), and adds an optional `--password-store=basic` helper for Electron/Chromium apps avoiding shared host Keyring state.
+- **UI, performance, and stability:** Clips Material selection and ripple ink inside scrolled lists and dialogs, dims disabled buttons using existing palette opacity, caches `boot_id`, adds a non-destructive open-launches SQLite index, skips idle timer `notifyListeners()` refreshes when state has not changed, and guards missing profile/application lookups and Flatpak bridge timeout stream cleanup.
 
 ## Packages and verification / الحزم والتحقق
 
