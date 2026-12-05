@@ -279,6 +279,21 @@ class AppLocalizationsAr extends AppLocalizations {
       'إضافة --password-store=gnome-libsecret إلى وسائط هذا الحساب؟ استخدمه فقط مع برنامج Electron/Chromium متوافق وخدمة Secret Service تعمل على الجهاز مثل GNOME Keyring. يغيّر هذا مخزن التشفير وقد يتطلب تسجيل الدخول مجددًا. لا يتم نقل بيانات الدخول السابقة أو حذفها. احفظ الحساب وأعد تشغيله للتطبيق؛ لا تتغير KWallet أو إعدادات النظام.';
 
   @override
+  String get useBasicPasswordStore =>
+      'Electron/Chromium: استخدام مخزن كلمات المرور الأساسي';
+
+  @override
+  String get basicPasswordStoreConfirm =>
+      'إضافة --password-store=basic إلى وسائط هذا الحساب؟ استخدمه فقط لتطبيقات Electron/Chromium عند الرغبة في فصلها عن Keyring المشترك. يؤدي هذا الخيار إلى فقدان بيانات الدخول المخزنة سابقًا في Keyring وقد يتطلب تسجيل الدخول مجددًا، كما تُحفظ البيانات محليًا دون تشفير Keyring. لا تُحذف بيانات Keyring الحالية. احفظ وأعد تشغيل الحساب للتطبيق.';
+
+  @override
+  String get useIsolatedHome => 'عزل مجلد HOME';
+
+  @override
+  String get isolatedHomeConfirm =>
+      'تعيين مسار HOME لهذا الحساب إلى ‎{profile}/home؟ ستنفصل التطبيقات التي تحفظ بياناتها داخل HOME (مثل Antigravity) عن بقية الحسابات وملفات جهازك، وسيطلب التطبيق تسجيل الدخول من جديد، ولن تتوفر ملفاتك الموجودة في HOME الحقيقي مثل .gitconfig و.ssh داخل HOME المعزول. احفظ وأعد تشغيل الحساب للتطبيق؛ وللتراجع اترك حقل مسار HOME فارغًا.';
+
+  @override
   String get name => 'الاسم';
 
   @override

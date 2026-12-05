@@ -88,26 +88,35 @@ class _ProfileEditorState extends State<ProfileEditor> {
     }
   }
 
-  Future<void> useSecretService() async {
+  Future<bool> _confirmOption(String title, String message) async {
     final l = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.useSecretService),
-        content: SingleChildScrollView(child: Text(l.secretServiceConfirm)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: SingleChildScrollView(child: Text(message)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(l.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(l.next),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.next),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+        ) ??
+        false;
+  }
+
+  Future<void> _setPasswordStore(
+    String title,
+    String message,
+    String store,
+  ) async {
+    final l = AppLocalizations.of(context);
+    if (!await _confirmOption(title, message) || !mounted) return;
     try {
       final args = List<String>.from(jsonDecode(arguments.text) as List);
       final kept = <String>[];
@@ -127,13 +136,41 @@ class _ProfileEditorState extends State<ProfileEditor> {
       }
       arguments.text = jsonEncode([
         ...kept,
-        '--password-store=gnome-libsecret',
+        '--password-store=$store',
         ...positional,
       ]);
       setState(() => error = null);
     } catch (_) {
       setState(() => error = l.invalidInput);
     }
+  }
+
+  Future<void> useSecretService() {
+    final l = AppLocalizations.of(context);
+    return _setPasswordStore(
+      l.useSecretService,
+      l.secretServiceConfirm,
+      'gnome-libsecret',
+    );
+  }
+
+  Future<void> useBasicPasswordStore() {
+    final l = AppLocalizations.of(context);
+    return _setPasswordStore(
+      l.useBasicPasswordStore,
+      l.basicPasswordStoreConfirm,
+      'basic',
+    );
+  }
+
+  Future<void> useIsolatedHome() async {
+    final l = AppLocalizations.of(context);
+    if (!await _confirmOption(l.useIsolatedHome, l.isolatedHomeConfirm) ||
+        !mounted) {
+      return;
+    }
+    paths['home']!.text = '{profile}/home';
+    setState(() => error = null);
   }
 
   Future<void> useShadps4BigPicture() async {
@@ -322,6 +359,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton.icon(
+            onPressed: useBasicPasswordStore,
+            icon: const Icon(Icons.key_off_outlined),
+            label: Text(l.useBasicPasswordStore),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
             onPressed: useShadps4BigPicture,
             icon: const Icon(Icons.sports_esports_outlined),
             label: Text(l.useShadps4BigPicture),
@@ -363,6 +409,15 @@ class _ProfileEditorState extends State<ProfileEditor> {
         const SizedBox(height: 18),
         field(working, l.workingDirectory),
         for (final e in paths.entries) field(e.value, labels[e.key]!),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed: useIsolatedHome,
+            icon: const Icon(Icons.home_outlined),
+            label: Text(l.useIsolatedHome),
+          ),
+        ),
+        const SizedBox(height: 18),
         if (error != null)
           Text(
             error!,

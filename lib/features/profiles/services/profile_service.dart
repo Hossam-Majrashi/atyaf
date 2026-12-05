@@ -13,7 +13,8 @@ class ProfileService {
         profile.arguments.any((v) => v.contains('\x00')) ||
         (profile.workingDirectory.isNotEmpty &&
             !p.isAbsolute(profile.workingDirectory)) ||
-        profile.paths.values.any((v) => v.isNotEmpty && !p.isAbsolute(v))) {
+        profile.paths.values.any((v) => v.contains('\x00')) ||
+        runtime.resolvedPaths(profile).values.any((v) => !p.isAbsolute(v))) {
       throw ArgumentError('Invalid profile');
     }
     runtime.environmentFor(profile);

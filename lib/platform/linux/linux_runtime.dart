@@ -187,18 +187,33 @@ finally:
   }
 
   @override
-  Map<String, String> resolvedPaths(Profile profile) => {
-    for (final key in ['config', 'data', 'cache', 'state', 'temp'])
-      key: profile.paths[key]?.isNotEmpty == true
-          ? profile.paths[key]!
-          : key == 'temp'
-          ? shortTemporary(profile.id)
-          : p.join(profileRoot(profile.id), key),
-    'home': profile.paths['home']?.isNotEmpty == true
-        ? profile.paths['home']!
-        : host['HOME']!,
-    'profile': profileRoot(profile.id),
-  };
+  Map<String, String> resolvedPaths(Profile profile) {
+    final rootPath = profileRoot(profile.id);
+    String pathFor(String key, String fallback) {
+      final configured = profile.paths[key];
+      if (configured == null || configured.isEmpty) {
+        return fallback;
+      }
+      if (!configured.contains('{profile}')) {
+        return configured;
+      }
+      final expanded = p.normalize(configured.replaceAll('{profile}', rootPath));
+      if (expanded != rootPath && !p.isWithin(rootPath, expanded)) {
+        throw ArgumentError('Profile path must remain inside $rootPath');
+      }
+      return expanded;
+    }
+
+    return {
+      for (final key in ['config', 'data', 'cache', 'state', 'temp'])
+        key: pathFor(
+          key,
+          key == 'temp' ? shortTemporary(profile.id) : p.join(rootPath, key),
+        ),
+      'home': pathFor('home', host['HOME']!),
+      'profile': rootPath,
+    };
+  }
   String expand(String value, Profile profile) {
     // Host data is opt-in (for native messaging clients sharing a host IPC
     // endpoint); ordinary profile XDG paths remain isolated.
@@ -286,7 +301,25 @@ finally:
       }
     }
     if (profile.paths['home']?.isNotEmpty == true) {
-      await Directory(values['HOME']!).create(recursive: true);
+      final homePath = values['HOME']!;
+      final homeDir = Directory(homePath);
+      final rootPath = profileRoot(profile.id);
+      final managedHome =
+          p.equals(homePath, rootPath) || p.isWithin(rootPath, homePath);
+      final existed = await homeDir.exists();
+      if (!existed) {
+        await homeDir.create(recursive: true);
+      }
+      if (managedHome || !existed) {
+        final secured = await LinuxCommands.run('/usr/bin/chmod', [
+          '700',
+          '--',
+          homePath,
+        ]);
+        if (secured.exitCode != 0) {
+          throw FileSystemException('Cannot secure profile HOME', homePath);
+        }
+      }
     }
     if (![
           'config',

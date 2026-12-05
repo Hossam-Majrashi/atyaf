@@ -279,6 +279,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add --password-store=gnome-libsecret to this profile’s arguments? Use only with a compatible Electron/Chromium application and an active host Secret Service (such as GNOME Keyring). This changes the encryption backend and may require signing in again. Existing credentials are not migrated or deleted. Save and restart the profile to apply; KWallet and system settings are not changed.';
 
   @override
+  String get useBasicPasswordStore =>
+      'Electron/Chromium: use basic password store';
+
+  @override
+  String get basicPasswordStoreConfirm =>
+      'Add --password-store=basic to this profile’s arguments? Use only for Electron/Chromium applications when you want to avoid the shared host Keyring. This loses access to credentials previously stored in Keyring and may require signing in again, and credentials are stored locally without Keyring encryption. Existing Keyring entries are not deleted. Save and restart the profile to apply.';
+
+  @override
+  String get useIsolatedHome => 'Isolate HOME folder';
+
+  @override
+  String get isolatedHomeConfirm =>
+      'Set this profile’s HOME path to {profile}/home? Applications that store accounts under HOME (such as Antigravity) will stay separate from other profiles and your host data, and will ask you to sign in again. Host files in your real HOME such as .gitconfig and .ssh will not be available inside the isolated HOME. Save and restart the profile to apply; clear the HOME path field to restore your real HOME.';
+
+  @override
   String get name => 'Name';
 
   @override

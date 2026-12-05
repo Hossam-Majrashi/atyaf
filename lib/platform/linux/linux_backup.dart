@@ -135,7 +135,11 @@ class LinuxBackup implements BackupService {
         runtime.profileRoot(profile.id);
         if (!apps.any((a) => a.id == profile.applicationId) ||
             profile.name.trim().isEmpty ||
-            profile.paths.values.any((v) => v.isNotEmpty && !p.isAbsolute(v))) {
+            profile.paths.values.any((v) => v.contains('\x00')) ||
+            runtime
+                .resolvedPaths(profile)
+                .values
+                .any((v) => !p.isAbsolute(v))) {
           throw StateError('Invalid profile in backup');
         }
         runtime.environmentFor(profile);
