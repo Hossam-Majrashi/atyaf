@@ -45,10 +45,14 @@ class DesktopDialog extends StatelessWidget {
               Expanded(
                 child:
                     body ??
-                    SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: children,
+                    Material(
+                      type: MaterialType.transparency,
+                      clipBehavior: Clip.hardEdge,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
+                        ),
                       ),
                     ),
               ),

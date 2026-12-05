@@ -62,40 +62,47 @@ class _ApplicationBrowserState extends State<ApplicationBrowser> {
         Expanded(
           child: applications.isEmpty
               ? Center(child: Text(l.noMatchingApplications))
-              : ListView.builder(
-                  controller: scroll,
-                  itemCount: applications.length,
-                  findChildIndexCallback: (key) =>
-                      indices[(key as ValueKey<String>).value],
-                  itemBuilder: (context, index) {
-                    final app = applications[index];
-                    return Padding(
-                      key: ValueKey(app.id),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        selected: widget.selectedId == app.id,
-                        selectedTileColor: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+              : Material(
+                  type: MaterialType.transparency,
+                  clipBehavior: Clip.hardEdge,
+                  child: ListView.builder(
+                    controller: scroll,
+                    itemCount: applications.length,
+                    findChildIndexCallback: (key) =>
+                        indices[(key as ValueKey<String>).value],
+                    itemBuilder: (context, index) {
+                      final app = applications[index];
+                      return Padding(
+                        key: ValueKey(app.id),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          selected: widget.selectedId == app.id,
+                          selectedTileColor: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          leading: app.iconPng == null
+                              ? Icon(
+                                  app.portableRoot == null
+                                      ? Icons.apps_rounded
+                                      : Icons.inventory_2_outlined,
+                                )
+                              : ApplicationIconImage(
+                                  encoded: app.iconPng!,
+                                  width: 36,
+                                  height: 36,
+                                ),
+                          title: Text(
+                            app.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => widget.onSelected(app.id),
                         ),
-                        leading: app.iconPng == null
-                            ? Icon(
-                                app.portableRoot == null
-                                    ? Icons.apps_rounded
-                                    : Icons.inventory_2_outlined,
-                              )
-                            : ApplicationIconImage(
-                                encoded: app.iconPng!,
-                                width: 36,
-                                height: 36,
-                              ),
-                        title: Text(app.name, overflow: TextOverflow.ellipsis),
-                        onTap: () => widget.onSelected(app.id),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
         ),
       ],

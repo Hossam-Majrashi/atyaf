@@ -13,7 +13,9 @@ import 'package:atyaf/platform/linux/linux_processes.dart';
 import 'package:atyaf/platform/linux/linux_repository.dart';
 import 'package:atyaf/platform/linux/linux_runtime.dart';
 import 'package:atyaf/platform/linux/linux_managed_storage.dart';
+import 'package:atyaf/screens/desktop/application_browser.dart';
 import 'package:atyaf/shared/models/library_models.dart';
+import 'package:atyaf/shared/widgets/desktop_content.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1106,4 +1108,85 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'Scrolled sidebar selection and dialog tiles clip ink inside their scroll viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(1100, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({
+        'onboarding_done': true,
+        'language': 'en',
+      });
+      for (var i = 0; i < 30; i++) {
+        repository.saveApplication(
+          Application(
+            id: 'app-$i',
+            name: 'App $i',
+            executable: '/usr/bin/true',
+          ),
+        );
+      }
+      await tester.pumpWidget(
+        AtyafApp(
+          preferences: PreferencesService(
+            await SharedPreferences.getInstance(),
+          ),
+          library: library,
+          manageWindow: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final listMaterial = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(ApplicationBrowser),
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Material &&
+                    widget.type == MaterialType.transparency &&
+                    widget.clipBehavior == Clip.hardEdge,
+              ),
+            )
+            .first,
+      );
+      expect(listMaterial.clipBehavior, Clip.hardEdge);
+      final scrollable = find.descendant(
+        of: find.descendant(
+          of: find.byType(ApplicationBrowser),
+          matching: find.byType(ListView),
+        ),
+        matching: find.byType(Scrollable),
+      );
+      tester.state<ScrollableState>(scrollable).position.jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(ApplicationBrowser),
+          matching: find.text('App 0'),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.byType(PopupMenuButton<String>).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final dialogMaterial = tester.widget<Material>(
+        find.descendant(
+          of: find.byType(DesktopDialog),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Material &&
+                widget.type == MaterialType.transparency &&
+                widget.clipBehavior == Clip.hardEdge,
+          ),
+        ),
+      );
+      expect(dialogMaterial.clipBehavior, Clip.hardEdge);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
