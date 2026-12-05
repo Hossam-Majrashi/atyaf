@@ -15,11 +15,13 @@ class ProfileEditor extends StatefulWidget {
     this.profile,
     this.onError,
     this.hasX11Display = false,
+    this.hasDbusProxy = true,
   });
   final String applicationId;
   final Future<void> Function(Profile) saveProfile;
   final Profile? profile;
   final bool hasX11Display;
+  final bool hasDbusProxy;
   final void Function(Object, StackTrace)? onError;
   @override
   State<ProfileEditor> createState() => _ProfileEditorState();
@@ -38,11 +40,30 @@ class _ProfileEditorState extends State<ProfileEditor> {
   );
   late final paths = {
     for (final key in ['config', 'data', 'cache', 'state', 'temp', 'home'])
-      key: TextEditingController(text: widget.profile?.paths[key] ?? ''),
+      key: TextEditingController(
+        text:
+            widget.profile?.paths[key] ??
+            (key == 'home' && widget.profile == null ? '{profile}/home' : ''),
+      ),
   };
+  late bool isolateKeyring = widget.profile?.isolateKeyring ?? true;
   String? error;
+
+  void _onHomeChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    paths['home']!.addListener(_onHomeChanged);
+  }
+
   @override
   void dispose() {
+    paths['home']!.removeListener(_onHomeChanged);
     for (final controller in [
       name,
       arguments,
@@ -71,6 +92,7 @@ class _ProfileEditorState extends State<ProfileEditor> {
         workingDirectory: working.text,
         paths: {for (final e in paths.entries) e.key: e.value.text},
         trustedFingerprint: widget.profile?.trustedFingerprint ?? '',
+        isolateKeyring: isolateKeyring,
       );
       await widget.saveProfile(profile);
       if (mounted) {
@@ -408,6 +430,53 @@ class _ProfileEditorState extends State<ProfileEditor> {
         ),
         const SizedBox(height: 18),
         field(working, l.workingDirectory),
+        SwitchListTile(
+          value: paths['home']!.text.trim().isNotEmpty,
+          onChanged: (enabled) {
+            setState(() {
+              paths['home']!.text = enabled ? '{profile}/home' : '';
+              error = null;
+            });
+          },
+          title: Text(l.isolateHomeSwitchTitle),
+          subtitle: Text(l.isolateHomeSwitchHelp),
+          contentPadding: EdgeInsets.zero,
+        ),
+        SwitchListTile(
+          value: isolateKeyring,
+          onChanged: (enabled) => setState(() => isolateKeyring = enabled),
+          title: Text(l.isolateKeyringLabel),
+          subtitle: Text(l.isolateKeyringHelp),
+          contentPadding: EdgeInsets.zero,
+        ),
+        if (isolateKeyring && !widget.hasDbusProxy)
+          Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l.keyringProxyMissingWarning,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
         for (final e in paths.entries) field(e.value, labels[e.key]!),
         Align(
           alignment: AlignmentDirectional.centerStart,

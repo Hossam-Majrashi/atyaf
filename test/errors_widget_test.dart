@@ -339,7 +339,7 @@ void main() {
           final menu = find.byType(PopupMenuButton<String>).last;
           await tester.scrollUntilVisible(
             menu.hitTestable(),
-            80,
+            -80,
             scrollable: find
                 .descendant(
                   of: find.byKey(const ValueKey('app')),

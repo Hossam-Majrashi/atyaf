@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -11,8 +12,12 @@ import 'linux_window_preferences.dart';
 import 'linux_user_directories.dart';
 
 class LinuxRuntime implements RuntimeService {
-  LinuxRuntime({Map<String, String>? environment, bool legacyStorage = false})
-    : host = Map.of(environment ?? Platform.environment) {
+  LinuxRuntime({
+    Map<String, String>? environment,
+    bool legacyStorage = false,
+    String? dbusProxyExecutable,
+  }) : host = Map.of(environment ?? Platform.environment),
+       _dbusProxyOverride = dbusProxyExecutable {
     final home = host['HOME'];
     if (home == null || !p.isAbsolute(home)) {
       throw StateError('HOME must be absolute');
@@ -21,6 +26,131 @@ class LinuxRuntime implements RuntimeService {
     root = p.join(dataHome, legacyStorage ? 'com.h.atyaf' : 'atyaf');
   }
   final Map<String, String> host;
+  final String? _dbusProxyOverride;
+  String? _dbusProxyPath;
+
+  static const List<String> dbusProxyFilterArguments = [
+    '--filter',
+    '--fd=0',
+    '--talk=org.freedesktop.portal.*',
+    '--talk=org.freedesktop.Notifications',
+    '--talk=org.kde.StatusNotifierWatcher',
+    '--talk=org.freedesktop.StatusNotifierWatcher',
+    '--talk=com.canonical.AppMenu.Registrar',
+    '--talk=com.canonical.indicator.*',
+    '--talk=org.ayatana.indicator.*',
+    '--own=org.kde.StatusNotifierItem.*',
+    '--own=org.freedesktop.StatusNotifierItem.*',
+    '--talk=org.a11y.*',
+    '--talk=org.freedesktop.a11y.*',
+    '--talk=org.freedesktop.IBus',
+    '--talk=org.fcitx.*',
+  ];
+
+  Iterable<String> get _dbusProxyCandidates sync* {
+    final path = host['PATH'];
+    if (path != null && path.isNotEmpty) {
+      for (final directory in path.split(':')) {
+        if (p.isAbsolute(directory)) {
+          yield p.join(directory, 'xdg-dbus-proxy');
+        }
+      }
+    }
+    yield '/usr/bin/xdg-dbus-proxy';
+    yield '/bin/xdg-dbus-proxy';
+  }
+
+  String? _probeLocalDbusProxy() {
+    final override = _dbusProxyOverride;
+    if (override != null) {
+      return override.isEmpty ? null : override;
+    }
+    if (LinuxCommands.flatpak) {
+      return _dbusProxyPath;
+    }
+    for (final candidate in _dbusProxyCandidates) {
+      try {
+        final type = FileSystemEntity.typeSync(candidate);
+        if (type == FileSystemEntityType.file &&
+            (FileStat.statSync(candidate).mode & 0x49) != 0) {
+          return candidate;
+        }
+      } on FileSystemException {
+        continue;
+      }
+    }
+    return null;
+  }
+
+  /// Resolves the host `xdg-dbus-proxy` binary dynamically.
+  Future<String?> resolveDbusProxy() async {
+    final override = _dbusProxyOverride;
+    if (override != null) {
+      return override.isEmpty ? null : override;
+    }
+    if (!LinuxCommands.flatpak) {
+      return _dbusProxyPath = _probeLocalDbusProxy();
+    }
+    for (final candidate in _dbusProxyCandidates.toSet()) {
+      final result = await LinuxCommands.run('/usr/bin/test', [
+        '-x',
+        candidate,
+      ]);
+      if (result.exitCode == 0) {
+        return _dbusProxyPath = candidate;
+      }
+    }
+    return _dbusProxyPath = null;
+  }
+
+  @override
+  bool get hasDbusProxy => (_dbusProxyPath = _probeLocalDbusProxy()) != null;
+
+  String dbusProxyDirectory(String id) => p.join(shortTemporary(id), 'run');
+
+  String dbusProxySocket(String id) {
+    final socket = p.join(dbusProxyDirectory(id), 'dbus.sock');
+    if (utf8.encode(socket).length >= 108) {
+      throw StateError('D-Bus proxy socket path exceeds Unix limit: $socket');
+    }
+    return socket;
+  }
+
+  /// Creates the profile's private `0700` D-Bus proxy runtime directory.
+  Future<String> prepareDbusProxySocket(String profileId) async {
+    await temporaryOperation(profileId, 'prepare');
+    final directory = Directory(dbusProxyDirectory(profileId));
+    final socket = dbusProxySocket(profileId);
+    final type = await FileSystemEntity.type(
+      directory.path,
+      followLinks: false,
+    );
+    if (type == FileSystemEntityType.link) {
+      throw FileSystemException(
+        'Unsafe D-Bus runtime directory symlink',
+        directory.path,
+      );
+    }
+    if (type == FileSystemEntityType.notFound) {
+      await directory.create();
+    }
+    final secured = await LinuxCommands.run('/usr/bin/chmod', [
+      '700',
+      '--',
+      directory.path,
+    ]);
+    if (secured.exitCode != 0) {
+      throw FileSystemException(
+        'Cannot secure D-Bus runtime directory',
+        directory.path,
+      );
+    }
+    if (await FileSystemEntity.type(socket, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      await File(socket).delete();
+    }
+    return socket;
+  }
 
   bool get hasLegacyAlias {
     final old = p.join(dataHome, 'com.h.atyaf');

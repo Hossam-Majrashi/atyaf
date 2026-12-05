@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../shared/services/process_service.dart';
 import '../../features/process_manager/services/process_journal.dart';
 import '../../shared/models/library_models.dart';
 import '../../shared/services/library_repository.dart';
-import '../../shared/services/runtime_service.dart';
 import 'linux_commands.dart';
 import 'linux_profile_windows.dart';
+import 'linux_runtime.dart';
 import '../../features/process_manager/services/profile_window_service.dart';
 
 class LinuxProcesses implements ProcessService, ProfileWindowService {
@@ -18,7 +19,7 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
     : journal = ProcessJournal(repository);
   final LinuxProfileWindows? windows;
   final ProcessJournal journal;
-  final RuntimeService runtime;
+  final LinuxRuntime runtime;
   final LibraryRepository repository;
   final Map<String, Process> children = {};
   final Map<String, Future<int>> exits = {};
@@ -165,97 +166,223 @@ class LinuxProcesses implements ProcessService, ProfileWindowService {
       if (children.containsKey(profile.id) || supervisionPending(profile.id)) {
         throw OutputStreamsPending();
       }
-      final workingDirectory = profile.workingDirectory.isEmpty
-          ? File(review.path).parent.path
-          : profile.workingDirectory;
-      final requestPath =
-          '${runtime.profileRoot(profile.id)}/host-request.json';
-      if (flatpak) {
-        if (await File(statusPath(profile.id)).exists()) {
-          await File(statusPath(profile.id)).delete();
+      final environment = runtime.environmentFor(profile);
+      Process? dbusProxy;
+      String? dbusSocketPath;
+      Future<void> cleanupDbusProxy() async {
+        final proxy = dbusProxy;
+        dbusProxy = null;
+        if (proxy != null) {
+          try {
+            await proxy.stdin.close();
+          } catch (_) {}
+          try {
+            final exited = await proxy.exitCode
+                .then((_) => true)
+                .timeout(
+                  const Duration(milliseconds: 500),
+                  onTimeout: () => false,
+                );
+            if (!exited) {
+              proxy.kill(ProcessSignal.sigterm);
+              final terminated = await proxy.exitCode
+                  .then((_) => true)
+                  .timeout(
+                    const Duration(milliseconds: 500),
+                    onTimeout: () => false,
+                  );
+              if (!terminated) {
+                proxy.kill(ProcessSignal.sigkill);
+                await proxy.exitCode.timeout(
+                  const Duration(milliseconds: 300),
+                  onTimeout: () => -1,
+                );
+              }
+            }
+          } catch (_) {}
         }
-        await LinuxCommands.writePrivateFile(
-          requestPath,
-          jsonEncode({
-            'executable': review.path,
-            'arguments': runtime.argumentsFor(profile),
-            'environment': runtime.environmentFor(profile),
-            'workingDirectory': workingDirectory,
-            'status': statusPath(profile.id),
-          }),
-        );
+        final sock = dbusSocketPath;
+        dbusSocketPath = null;
+        if (sock != null) {
+          try {
+            if (await FileSystemEntity.type(sock, followLinks: false) !=
+                FileSystemEntityType.notFound) {
+              await File(sock).delete();
+            }
+          } catch (_) {}
+          try {
+            final directory = Directory(p.dirname(sock));
+            if (await FileSystemEntity.type(
+                  directory.path,
+                  followLinks: false,
+                ) ==
+                FileSystemEntityType.directory) {
+              await directory.delete();
+            }
+          } catch (_) {}
+        }
       }
-      final process = flatpak
-          ? await Process.start('/usr/bin/flatpak-spawn', [
-              '--host',
-              '/usr/bin/python3',
-              '${runtime.root}/process_helper.py',
-              'launch',
-              requestPath,
-            ])
-          : await Process.start(
-              review.path,
-              runtime.argumentsFor(profile),
-              environment: runtime.environmentFor(profile),
-              includeParentEnvironment: false,
-              workingDirectory: workingDirectory,
-            );
-      process.stdin.close();
-      children[profile.id] = process;
-      final id = const Uuid().v4();
-      final directory = Directory('${runtime.profileRoot(profile.id)}/logs');
-      await directory.create(recursive: true);
-      final outPath = '${directory.path}/$id.stdout.log';
-      final errPath = '${directory.path}/$id.stderr.log';
-      final streams = [
-        capture(process.stdout, outPath),
-        capture(process.stderr, errPath),
-      ];
-      if (flatpak) {
-        for (var i = 0; i < 100 && hostState(profile.id) == null; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      Map<String, dynamic>? dbusProxyRequest;
+      try {
+        if (profile.isolateKeyring) {
+          final executable = await runtime.resolveDbusProxy();
+          if (executable == null) {
+            throw KeyringIsolationUnavailable();
+          }
+          final upstreamBus = environment['DBUS_SESSION_BUS_ADDRESS'] ?? '';
+          if (upstreamBus.isNotEmpty) {
+            final socketPath = runtime.dbusProxySocket(profile.id);
+            if (flatpak) {
+              dbusProxyRequest = {
+                'executable': executable,
+                'upstream': upstreamBus,
+                'socket': socketPath,
+                'arguments': LinuxRuntime.dbusProxyFilterArguments,
+              };
+            } else {
+              dbusSocketPath = await runtime.prepareDbusProxySocket(profile.id);
+              final startedProxy = await Process.start(executable, [
+                upstreamBus,
+                dbusSocketPath!,
+                ...LinuxRuntime.dbusProxyFilterArguments,
+              ], environment: runtime.host);
+              dbusProxy = startedProxy;
+              final proxyStderr = StringBuffer();
+              var proxyExited = false;
+              unawaited(startedProxy.stdout.drain<void>().catchError((_) {}));
+              unawaited(
+                startedProxy.stderr
+                    .transform(utf8.decoder)
+                    .listen(proxyStderr.write)
+                    .asFuture<void>()
+                    .catchError((_) {}),
+              );
+              unawaited(startedProxy.exitCode.then((_) => proxyExited = true));
+              for (var i = 0; i < 250; i++) {
+                if (await FileSystemEntity.type(
+                      dbusSocketPath!,
+                      followLinks: false,
+                    ) !=
+                    FileSystemEntityType.notFound) {
+                  break;
+                }
+                if (proxyExited) {
+                  throw StateError(
+                    'xdg-dbus-proxy failed to start: ${proxyStderr.toString().trim()}',
+                  );
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 20));
+              }
+              if (await FileSystemEntity.type(
+                    dbusSocketPath!,
+                    followLinks: false,
+                  ) ==
+                  FileSystemEntityType.notFound) {
+                throw StateError('Timed out waiting for xdg-dbus-proxy socket');
+              }
+              environment['DBUS_SESSION_BUS_ADDRESS'] =
+                  'unix:path=$dbusSocketPath';
+            }
+          }
         }
-        if (hostState(profile.id) == null) {
-          process.kill();
-          await Future.wait(
-            streams,
-          ).timeout(const Duration(seconds: 2), onTimeout: () => <void>[]).catchError((_) => <void>[]);
-          children.remove(profile.id);
-          throw StateError(
-            'Host bridge failed to launch; inspect logs in $directory',
+        final workingDirectory = profile.workingDirectory.isEmpty
+            ? File(review.path).parent.path
+            : profile.workingDirectory;
+        final requestPath =
+            '${runtime.profileRoot(profile.id)}/host-request.json';
+        if (flatpak) {
+          if (await File(statusPath(profile.id)).exists()) {
+            await File(statusPath(profile.id)).delete();
+          }
+          await LinuxCommands.writePrivateFile(
+            requestPath,
+            jsonEncode({
+              'executable': review.path,
+              'arguments': runtime.argumentsFor(profile),
+              'environment': environment,
+              'workingDirectory': workingDirectory,
+              'status': statusPath(profile.id),
+              'dbusProxy': ?dbusProxyRequest,
+            }),
           );
         }
-      }
-      final state = flatpak ? hostState(profile.id) : null;
-      journal.start(
-        id: id,
-        profileId: profile.id,
-        pid: state?['pid'] as int? ?? process.pid,
-        identity: state?['identity'] as String? ?? identity(process.pid),
-        stdoutPath: outPath,
-        stderrPath: errPath,
-        executable: review.path,
-        supervisorPid: pid,
-        supervisorIdentity: identity(pid),
-      );
-      final windowBinding = windows?.update(
-        profile.id,
-        state?['pid'] as int? ?? process.pid,
-        state?['identity'] as String? ?? identity(process.pid) ?? '',
-        activate: false,
-      );
-      final completion = process.exitCode.then((code) async {
-        await Future.wait([...streams, ?windowBinding]);
-        journal.finish(
-          id,
-          flatpak ? (hostState(profile.id)?['exitCode'] as int? ?? code) : code,
+        final process = flatpak
+            ? await Process.start('/usr/bin/flatpak-spawn', [
+                '--host',
+                '/usr/bin/python3',
+                '${runtime.root}/process_helper.py',
+                'launch',
+                requestPath,
+              ])
+            : await Process.start(
+                review.path,
+                runtime.argumentsFor(profile),
+                environment: environment,
+                includeParentEnvironment: false,
+                workingDirectory: workingDirectory,
+              );
+        process.stdin.close();
+        children[profile.id] = process;
+        final id = const Uuid().v4();
+        final directory = Directory('${runtime.profileRoot(profile.id)}/logs');
+        await directory.create(recursive: true);
+        final outPath = '${directory.path}/$id.stdout.log';
+        final errPath = '${directory.path}/$id.stderr.log';
+        final streams = [
+          capture(process.stdout, outPath),
+          capture(process.stderr, errPath),
+        ];
+        if (flatpak) {
+          for (var i = 0; i < 100 && hostState(profile.id) == null; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          if (hostState(profile.id) == null) {
+            process.kill();
+            await Future.wait(streams)
+                .timeout(const Duration(seconds: 2), onTimeout: () => <void>[])
+                .catchError((_) => <void>[]);
+            children.remove(profile.id);
+            throw StateError(
+              'Host bridge failed to launch; inspect logs in $directory',
+            );
+          }
+        }
+        final state = flatpak ? hostState(profile.id) : null;
+        journal.start(
+          id: id,
+          profileId: profile.id,
+          pid: state?['pid'] as int? ?? process.pid,
+          identity: state?['identity'] as String? ?? identity(process.pid),
+          stdoutPath: outPath,
+          stderrPath: errPath,
+          executable: review.path,
+          supervisorPid: pid,
+          supervisorIdentity: identity(pid),
         );
-        children.remove(profile.id);
-        exits.remove(profile.id);
-        return code;
-      });
-      exits[profile.id] = completion;
-      unawaited(completion);
+        final windowBinding = windows?.update(
+          profile.id,
+          state?['pid'] as int? ?? process.pid,
+          state?['identity'] as String? ?? identity(process.pid) ?? '',
+          activate: false,
+        );
+        final completion = process.exitCode.then((code) async {
+          await Future.wait([...streams, ?windowBinding]);
+          await cleanupDbusProxy();
+          journal.finish(
+            id,
+            flatpak ? (hostState(profile.id)?['exitCode'] as int? ?? code) : code,
+          );
+          children.remove(profile.id);
+          exits.remove(profile.id);
+          return code;
+        });
+        exits[profile.id] = completion;
+        unawaited(completion);
+      } catch (_) {
+        await cleanupDbusProxy();
+        rethrow;
+      }
     } finally {
       await lock.unlock();
       await lock.close();

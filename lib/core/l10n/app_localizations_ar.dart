@@ -721,4 +721,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String executableCandidate(String path, int size, String mode) {
     return '$path · $size بايت · $mode';
   }
+
+  @override
+  String get isolateHomeSwitchTitle => 'عزل مجلد HOME';
+
+  @override
+  String get isolateHomeSwitchHelp =>
+      'يمنح هذا الملف الشخصي مجلد {profile}/home مستقلًا (تبقى ملفات مثل .gitconfig و.ssh في HOME الحقيقي، ويطلب التطبيق تسجيل الدخول من جديد).';
+
+  @override
+  String get isolateKeyringLabel => 'عزل Keyring / D-Bus (عبر xdg-dbus-proxy)';
+
+  @override
+  String get isolateKeyringHelp =>
+      'يمنع الوصول إلى org.freedesktop.secrets وKWallet عبر D-Bus ليحتفظ كل ملف شخصي ببياناته بشكل مستقل، مع السماح لبوابات سطح المكتب والإشعارات وصينية النظام.';
+
+  @override
+  String get keyringProxyMissingWarning =>
+      'أداة xdg-dbus-proxy غير مثبتة. عزل Keyring/D-Bus غير مفعّل ولن يعمل تشغيل الملفات المعزولة حتى تثبيتها أو تعطيل عزل Keyring.';
+
+  @override
+  String get keyringProxyMissingLaunchError =>
+      'يتعذر التشغيل مع تفعيل عزل Keyring/D-Bus لأن xdg-dbus-proxy غير مثبتة. ثبّت xdg-dbus-proxy أو عدّل هذا الملف الشخصي لتعطيل عزل Keyring/D-Bus.';
+
+  @override
+  String get enableIsolation => 'تفعيل العزل';
+
+  @override
+  String get enableIsolationConfirm =>
+      'تفعيل عزل مجلد HOME إلى {profile}/home وعزل Keyring/D-Bus عبر xdg-dbus-proxy لهذا الملف الشخصي؟ لن تتغير الملفات الشخصية الأخرى. سيطلب التطبيق تسجيل الدخول من جديد، ولن تتوفر ملفات مثل .gitconfig و.ssh من مجلد HOME الحقيقي داخل المجلد المعزول.';
 }

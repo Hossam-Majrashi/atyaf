@@ -1272,6 +1272,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{path} · {size} bytes · {mode}'**
   String executableCandidate(String path, int size, String mode);
+
+  /// No description provided for @isolateHomeSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Isolate HOME folder'**
+  String get isolateHomeSwitchTitle;
+
+  /// No description provided for @isolateHomeSwitchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Gives this profile its own \'{profile}/home\' folder (files like .gitconfig and .ssh stay in host HOME; apps ask to sign in again).'**
+  String get isolateHomeSwitchHelp;
+
+  /// No description provided for @isolateKeyringLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Isolate Keyring / D-Bus (xdg-dbus-proxy)'**
+  String get isolateKeyringLabel;
+
+  /// No description provided for @isolateKeyringHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks org.freedesktop.secrets and KWallet over D-Bus so each profile keeps separate credentials, while allowing desktop portals, notifications and system tray icons.'**
+  String get isolateKeyringHelp;
+
+  /// No description provided for @keyringProxyMissingWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'xdg-dbus-proxy is not installed. Keyring/D-Bus isolation is inactive and isolated profiles cannot launch until you install it or disable Keyring isolation.'**
+  String get keyringProxyMissingWarning;
+
+  /// No description provided for @keyringProxyMissingLaunchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot launch with Keyring/D-Bus isolation enabled because xdg-dbus-proxy is not installed. Install xdg-dbus-proxy, or edit this profile to disable Keyring/D-Bus isolation.'**
+  String get keyringProxyMissingLaunchError;
+
+  /// No description provided for @enableIsolation.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable isolation'**
+  String get enableIsolation;
+
+  /// No description provided for @enableIsolationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable HOME isolation (\'{profile}/home\') and Keyring/D-Bus isolation (xdg-dbus-proxy) for this profile? Other profiles are unchanged. The application will ask you to sign in again, and files such as .gitconfig and .ssh in your real HOME will not be available inside the isolated HOME.'**
+  String get enableIsolationConfirm;
 }
 
 class _AppLocalizationsDelegate

@@ -722,4 +722,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String executableCandidate(String path, int size, String mode) {
     return '$path · $size bytes · $mode';
   }
+
+  @override
+  String get isolateHomeSwitchTitle => 'Isolate HOME folder';
+
+  @override
+  String get isolateHomeSwitchHelp =>
+      'Gives this profile its own {profile}/home folder (files like .gitconfig and .ssh stay in host HOME; apps ask to sign in again).';
+
+  @override
+  String get isolateKeyringLabel => 'Isolate Keyring / D-Bus (xdg-dbus-proxy)';
+
+  @override
+  String get isolateKeyringHelp =>
+      'Blocks org.freedesktop.secrets and KWallet over D-Bus so each profile keeps separate credentials, while allowing desktop portals, notifications and system tray icons.';
+
+  @override
+  String get keyringProxyMissingWarning =>
+      'xdg-dbus-proxy is not installed. Keyring/D-Bus isolation is inactive and isolated profiles cannot launch until you install it or disable Keyring isolation.';
+
+  @override
+  String get keyringProxyMissingLaunchError =>
+      'Cannot launch with Keyring/D-Bus isolation enabled because xdg-dbus-proxy is not installed. Install xdg-dbus-proxy, or edit this profile to disable Keyring/D-Bus isolation.';
+
+  @override
+  String get enableIsolation => 'Enable isolation';
+
+  @override
+  String get enableIsolationConfirm =>
+      'Enable HOME isolation ({profile}/home) and Keyring/D-Bus isolation (xdg-dbus-proxy) for this profile? Other profiles are unchanged. The application will ask you to sign in again, and files such as .gitconfig and .ssh in your real HOME will not be available inside the isolated HOME.';
 }

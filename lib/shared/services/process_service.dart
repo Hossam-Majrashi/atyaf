@@ -10,6 +10,12 @@ class OutputStreamsPending extends StateError {
   OutputStreamsPending() : super('Output streams are still draining');
 }
 
+/// xdg-dbus-proxy is missing so Keyring/D-Bus isolation cannot be enforced.
+class KeyringIsolationUnavailable extends StateError {
+  KeyringIsolationUnavailable()
+    : super('xdg-dbus-proxy is required for Keyring/D-Bus isolation');
+}
+
 abstract interface class ProcessService {
   /// Includes live supervision of inherited streams after the original PID
   /// exits. Such a profile stays reserved against launch/update/delete.

@@ -208,5 +208,13 @@
   "updateSuccess": "تم تحديث البرنامج مع الحفاظ على الملفات الشخصية وإعداداتها.",
   "managedApplication": "برنامج مُدار — مستقل عن المصدر الأصلي",
   "externalApplication": "مرجع خارجي — يستورد التحديث نسخة مُدارة دون تغيير الملفات الخارجية",
-  "executableCandidate": "{path} · {size} بايت · {mode}"
+  "executableCandidate": "{path} · {size} بايت · {mode}",
+  "isolateHomeSwitchTitle": "عزل مجلد HOME",
+  "isolateHomeSwitchHelp": "يمنح هذا الملف الشخصي مجلد '{profile}/home' مستقلًا (تبقى ملفات مثل .gitconfig و.ssh في HOME الحقيقي، ويطلب التطبيق تسجيل الدخول من جديد).",
+  "isolateKeyringLabel": "عزل Keyring / D-Bus (عبر xdg-dbus-proxy)",
+  "isolateKeyringHelp": "يمنع الوصول إلى org.freedesktop.secrets وKWallet عبر D-Bus ليحتفظ كل ملف شخصي ببياناته بشكل مستقل، مع السماح لبوابات سطح المكتب والإشعارات وصينية النظام.",
+  "keyringProxyMissingWarning": "أداة xdg-dbus-proxy غير مثبتة. عزل Keyring/D-Bus غير مفعّل ولن يعمل تشغيل الملفات المعزولة حتى تثبيتها أو تعطيل عزل Keyring.",
+  "keyringProxyMissingLaunchError": "يتعذر التشغيل مع تفعيل عزل Keyring/D-Bus لأن xdg-dbus-proxy غير مثبتة. ثبّت xdg-dbus-proxy أو عدّل هذا الملف الشخصي لتعطيل عزل Keyring/D-Bus.",
+  "enableIsolation": "تفعيل العزل",
+  "enableIsolationConfirm": "تفعيل عزل مجلد HOME إلى '{profile}/home' وعزل Keyring/D-Bus عبر xdg-dbus-proxy لهذا الملف الشخصي؟ لن تتغير الملفات الشخصية الأخرى. سيطلب التطبيق تسجيل الدخول من جديد، ولن تتوفر ملفات مثل .gitconfig و.ssh من مجلد HOME الحقيقي داخل المجلد المعزول."
 }

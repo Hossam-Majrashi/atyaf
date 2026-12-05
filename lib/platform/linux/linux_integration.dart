@@ -37,6 +37,7 @@ final class LinuxIntegration {
       }
     }
     final runtime = await LinuxLibraryLayout.prepare(hostEnvironment);
+    await runtime.resolveDbusProxy();
     await Directory(runtime.root).create(recursive: true);
     await LinuxCommands.run('/usr/bin/chmod', ['700', '--', runtime.root]);
     // The extractor now takes an explicit codec. Older live supervisors

@@ -76,6 +76,7 @@ def verify_archive(path, arch):
     if path.suffix == ".rpm":
         with tempfile.TemporaryDirectory(prefix="atyaf-rpm-check-") as temporary:
             require(run("rpm", "--dbpath", temporary + "/db", "-qp", "--qf", "%{ARCH}", str(path)).decode() == arch, "Wrong RPM architecture")
+            require("xdg-dbus-proxy" in run("rpm", "--dbpath", temporary + "/db", "-qpR", str(path)).decode().splitlines(), "Missing xdg-dbus-proxy RPM dependency")
             payload = pathlib.Path(temporary) / "payload.cpio"
             payload.write_bytes(run("rpm2cpio", str(path)))
             verify_archive(payload, arch)
@@ -89,10 +90,12 @@ def verify_archive(path, arch):
         require(".PKGINFO" in names, "Missing Arch metadata")
         info = run("bsdtar", "-xOf", str(path), names[".PKGINFO"]).decode().splitlines()
         require(f"arch = {arch}" in info, "Wrong Arch package architecture")
+        require("depend = xdg-dbus-proxy" in info, "Missing xdg-dbus-proxy Arch dependency")
 
 
 def verify_deb(path, arch):
     require(run("dpkg-deb", "-f", str(path), "Architecture").decode().strip() == ARCHES[arch][1], "Wrong Debian architecture")
+    require("xdg-dbus-proxy" in run("dpkg-deb", "-f", str(path), "Depends").decode(), "Missing xdg-dbus-proxy Debian dependency")
     with tarfile.open(fileobj=io.BytesIO(run("dpkg-deb", "--fsys-tarfile", str(path)))) as archive:
         members = {name.removeprefix("./"): name for name in archive.getnames()}
         for name in ELFS:

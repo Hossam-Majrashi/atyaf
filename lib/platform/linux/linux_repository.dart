@@ -139,6 +139,7 @@ class LinuxRepository implements LibraryRepository {
           workingDirectory: profile.workingDirectory,
           paths: Map.unmodifiable(profile.paths),
           trustedFingerprint: profile.trustedFingerprint,
+          isolateKeyring: profile.isolateKeyring,
         );
       }),
     );

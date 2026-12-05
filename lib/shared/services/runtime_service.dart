@@ -6,6 +6,9 @@ abstract interface class RuntimeService {
 
   /// An X11 display is advertised by the host (including XWayland sessions).
   bool get hasX11Display;
+
+  /// `xdg-dbus-proxy` is available to isolate Keyring/D-Bus access per profile.
+  bool get hasDbusProxy;
   String profileRoot(String id);
   Map<String, String> resolvedPaths(Profile profile);
   Map<String, String> environmentFor(Profile profile);

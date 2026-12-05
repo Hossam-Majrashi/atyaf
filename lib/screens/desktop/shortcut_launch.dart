@@ -50,6 +50,9 @@ Future<bool> launchDesktopShortcut(
     // A local supervisor still owns output from the previous launch.
     await library.processes.waitForPendingExits(timeout: null);
     return true;
+  } on KeyringIsolationUnavailable {
+    // Open the window to display the explicit Keyring isolation warning.
+    return false;
   }
   // Follow our actual completion, not SQLite's stop marker: another instance
   // can reconcile an exited PID before inherited output pipes reach EOF.

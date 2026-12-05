@@ -47,7 +47,7 @@ Architecture: $debarch
 Maintainer: Hossam Majrashi <Hossam.Majrashi@gmail.com>
 Section: utils
 Priority: optional
-Depends: libgtk-3-0, libglib2.0-0, libstdc++6, libgcc-s1, libc6 (>= 2.34), libsqlite3-0, libx11-6, python3, zstd, coreutils, xdg-utils, xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-kde | xdg-desktop-portal-gnome
+Depends: libgtk-3-0, libglib2.0-0, libstdc++6, libgcc-s1, libc6 (>= 2.34), libsqlite3-0, libx11-6, python3, zstd, coreutils, xdg-utils, xdg-dbus-proxy, xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-kde | xdg-desktop-portal-gnome
 Recommends: 7zip
 Description: Independent application profiles for Linux
  Manage and launch executables and portable applications with isolated profile paths.
@@ -65,7 +65,7 @@ Summary: Independent application profiles for Linux
 License: MIT
 URL: https://hossam-majrashi.github.io/Works/
 BuildArch: $rpmarch
-Requires: python3, zstd, coreutils, xdg-utils, xdg-desktop-portal, xdg-desktop-portal-gtk
+Requires: python3, zstd, coreutils, xdg-utils, xdg-dbus-proxy, xdg-desktop-portal, xdg-desktop-portal-gtk
 Requires: libsqlite3.so.0()(64bit)
 Recommends: 7zip
 %global __os_install_post %{nil}
@@ -110,6 +110,7 @@ depend = python
 depend = zstd
 depend = coreutils
 depend = xdg-utils
+depend = xdg-dbus-proxy
 depend = xdg-desktop-portal
 depend = xdg-desktop-portal-gtk
 optdepend = 7zip: Read embedded AppImage icons without executing applications

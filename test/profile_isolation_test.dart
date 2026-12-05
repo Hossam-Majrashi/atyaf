@@ -66,8 +66,20 @@ void main() {
           await tester.tap(button);
           await tester.pumpAndSettle();
           expect(saved, isNull);
-          expect(find.textContaining('.gitconfig'), findsOneWidget);
-          expect(find.textContaining('.ssh'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining('.gitconfig'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining('.ssh'),
+            ),
+            findsOneWidget,
+          );
           await tester.tap(
             find
                 .text(
@@ -147,7 +159,13 @@ void main() {
           await tester.ensureVisible(button);
           await tester.tap(button);
           await tester.pumpAndSettle();
-          expect(find.textContaining('Keyring'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.textContaining('Keyring'),
+            ),
+            findsOneWidget,
+          );
           await tester.tap(
             find
                 .text(

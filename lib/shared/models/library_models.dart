@@ -75,10 +75,12 @@ class Profile {
     this.workingDirectory = '',
     this.paths = const {},
     this.trustedFingerprint = '',
+    this.isolateKeyring = false,
   });
   final String id, applicationId, name, workingDirectory, trustedFingerprint;
   final List<String> arguments;
   final Map<String, String> environment, paths;
+  final bool isolateKeyring;
   Map<String, dynamic> toJson() => {
     'id': id,
     'applicationId': applicationId,
@@ -88,6 +90,7 @@ class Profile {
     'workingDirectory': workingDirectory,
     'paths': paths,
     'trustedFingerprint': trustedFingerprint,
+    'isolateKeyring': isolateKeyring,
   };
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
     id: j['id'] as String,
@@ -98,6 +101,7 @@ class Profile {
     workingDirectory: j['workingDirectory'] as String,
     paths: Map<String, String>.from(j['paths'] as Map),
     trustedFingerprint: j['trustedFingerprint'] as String? ?? '',
+    isolateKeyring: j['isolateKeyring'] as bool? ?? false,
   );
   Profile trusted(String fingerprint) =>
       Profile.fromJson({...toJson(), 'trustedFingerprint': fingerprint});

@@ -33,15 +33,78 @@ def write(path, value):
             os.unlink(temporary.name)
 
 
+def _prepare_dbus_proxy(config):
+    socket_path = Path(config['socket'])
+    run_dir = socket_path.parent
+    os.makedirs(run_dir.parent, mode=0o700, exist_ok=True)
+    os.chmod(run_dir.parent, 0o700)
+    os.makedirs(run_dir, mode=0o700, exist_ok=True)
+    os.chmod(run_dir, 0o700)
+    if os.path.lexists(socket_path):
+        os.unlink(socket_path)
+    proxy = subprocess.Popen(
+        [config['executable'], config['upstream'], str(socket_path), *config['arguments']],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        if os.path.lexists(socket_path):
+            return proxy, socket_path
+        if proxy.poll() is not None:
+            detail = proxy.stderr.read().decode(errors='replace').strip()
+            raise RuntimeError(f'xdg-dbus-proxy exited early: {detail}')
+        time.sleep(0.02)
+    proxy.terminate()
+    raise RuntimeError('Timed out waiting for xdg-dbus-proxy socket')
+
+
+def _cleanup_dbus_proxy(proxy, socket_path):
+    if proxy is not None:
+        try:
+            if proxy.stdin is not None:
+                proxy.stdin.close()
+        except OSError:
+            pass
+        try:
+            proxy.wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            proxy.terminate()
+            try:
+                proxy.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                proxy.kill()
+                proxy.wait(timeout=0.5)
+    if socket_path is not None:
+        try:
+            if os.path.lexists(socket_path):
+                os.unlink(socket_path)
+        except OSError:
+            pass
+        try:
+            os.rmdir(socket_path.parent)
+        except OSError:
+            pass
+
+
 def launch(request_path):
     request = json.loads(Path(request_path).read_text())
     if os.getuid() == 0:
         raise ValueError('Launching as root is prohibited')
-    child = subprocess.Popen([request['executable']] + request['arguments'],
-                             cwd=request['workingDirectory'], env=request['environment'],
-                             stdin=subprocess.DEVNULL, start_new_session=True)
-    state = {'pid': child.pid, 'identity': identity(child.pid), 'running': True, 'heartbeat': time.time()}
+    proxy = None
+    socket_path = None
+    child = None
+    child_env = dict(request['environment'])
+    dbus_config = request.get('dbusProxy')
     try:
+        if dbus_config:
+            proxy, socket_path = _prepare_dbus_proxy(dbus_config)
+            child_env['DBUS_SESSION_BUS_ADDRESS'] = f'unix:path={socket_path}'
+        child = subprocess.Popen([request['executable']] + request['arguments'],
+                                 cwd=request['workingDirectory'], env=child_env,
+                                 stdin=subprocess.DEVNULL, start_new_session=True)
+        state = {'pid': child.pid, 'identity': identity(child.pid), 'running': True, 'heartbeat': time.time()}
         while child.poll() is None:
             state['heartbeat'] = time.time()
             write(request['status'], state)
@@ -50,8 +113,9 @@ def launch(request_path):
         write(request['status'], state)
         return child.returncode if child.returncode >= 0 else 128 - child.returncode
     finally:
-        if child.poll() is None:
+        if child is not None and child.poll() is None:
             os.killpg(child.pid, signal.SIGTERM)
+        _cleanup_dbus_proxy(proxy, socket_path)
 
 
 def main():

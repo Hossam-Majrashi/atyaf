@@ -105,6 +105,23 @@ class _HomeScreenState extends State<HomeScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(l.unsupportedPortableArchive)));
       }
+    } on KeyringIsolationUnavailable {
+      if (mounted) {
+        final l = AppLocalizations.of(context);
+        await showDialog<void>(
+          context: context,
+          builder: (context) => DesktopDialog(
+            title: l.isolateKeyringLabel,
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l.close),
+              ),
+            ],
+            children: [Text(l.keyringProxyMissingLaunchError)],
+          ),
+        );
+      }
     } catch (error, stack) {
       library.reportError(error, stack);
       if (mounted) {
@@ -479,6 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => ProfileEditor(
         applicationId: app.id,
         hasX11Display: library.runtime.hasX11Display,
+        hasDbusProxy: library.runtime.hasDbusProxy,
         profile: existing,
         saveProfile: (profile) async {
           await library.profilesService.save(profile);
@@ -570,9 +588,41 @@ class _HomeScreenState extends State<HomeScreen> {
     if (id != null && mounted) library.select(id);
   }
 
+  Future<void> enableIsolation(Profile profile) async {
+    final l = AppLocalizations.of(context);
+    if (!await confirm(l.enableIsolation, l.enableIsolationConfirm) ||
+        !mounted) {
+      return;
+    }
+    final home = profile.paths['home'];
+    final updated = Profile.fromJson({
+      ...profile.toJson(),
+      'paths': {
+        ...profile.paths,
+        'home': home != null && home.trim().isNotEmpty
+            ? home
+            : '{profile}/home',
+      },
+      'isolateKeyring': true,
+    });
+    await library.profilesService.save(updated);
+    final app = library.repository.applications
+        .where((v) => v.id == updated.applicationId)
+        .firstOrNull;
+    if (app != null) {
+      await library.entries.create(app, updated);
+    }
+    notifyDone();
+  }
+
   Widget profileCard(Profile profile, AppLocalizations l) {
     final running = library.processes.isRunning(profile.id);
     final pending = running && library.processes.pidFor(profile.id) == null;
+    final needsIsolation =
+        profile.paths['home']?.trim().isNotEmpty != true ||
+        !profile.isolateKeyring;
+    final missingProxyWarning =
+        profile.isolateKeyring && !library.runtime.hasDbusProxy;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -665,6 +715,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: running ? Theme.of(context).colorScheme.primary : null,
               ),
             ),
+            if (missingProxyWarning) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l.keyringProxyMissingWarning,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Wrap(
               spacing: 12,
@@ -705,6 +783,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         : () => perform(() => autostart(profile)),
                     icon: const Icon(Icons.power_settings_new_rounded),
                     label: Text(l.autostart),
+                  ),
+                if (needsIsolation)
+                  OutlinedButton.icon(
+                    onPressed: busy || running
+                        ? null
+                        : () => perform(() => enableIsolation(profile)),
+                    icon: const Icon(Icons.shield_outlined),
+                    label: Text(l.enableIsolation),
                   ),
                 if (running && !pending)
                   OutlinedButton.icon(

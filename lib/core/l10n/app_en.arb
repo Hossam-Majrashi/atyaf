@@ -213,5 +213,13 @@
   "managedApplication": "Managed application — independent of the original source",
   "externalApplication": "External reference — updating imports a managed copy; external files are never changed",
   "executableCandidate": "{path} · {size} bytes · {mode}",
-  "@executableCandidate": {"placeholders": {"path": {"type": "String"}, "size": {"type": "int"}, "mode": {"type": "String"}}}
+  "@executableCandidate": {"placeholders": {"path": {"type": "String"}, "size": {"type": "int"}, "mode": {"type": "String"}}},
+  "isolateHomeSwitchTitle": "Isolate HOME folder",
+  "isolateHomeSwitchHelp": "Gives this profile its own '{profile}/home' folder (files like .gitconfig and .ssh stay in host HOME; apps ask to sign in again).",
+  "isolateKeyringLabel": "Isolate Keyring / D-Bus (xdg-dbus-proxy)",
+  "isolateKeyringHelp": "Blocks org.freedesktop.secrets and KWallet over D-Bus so each profile keeps separate credentials, while allowing desktop portals, notifications and system tray icons.",
+  "keyringProxyMissingWarning": "xdg-dbus-proxy is not installed. Keyring/D-Bus isolation is inactive and isolated profiles cannot launch until you install it or disable Keyring isolation.",
+  "keyringProxyMissingLaunchError": "Cannot launch with Keyring/D-Bus isolation enabled because xdg-dbus-proxy is not installed. Install xdg-dbus-proxy, or edit this profile to disable Keyring/D-Bus isolation.",
+  "enableIsolation": "Enable isolation",
+  "enableIsolationConfirm": "Enable HOME isolation ('{profile}/home') and Keyring/D-Bus isolation (xdg-dbus-proxy) for this profile? Other profiles are unchanged. The application will ask you to sign in again, and files such as .gitconfig and .ssh in your real HOME will not be available inside the isolated HOME."
 }
