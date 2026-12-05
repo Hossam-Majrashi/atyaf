@@ -1,18 +1,20 @@
-# Atyaf 1.2.15 — أطياف
+# Atyaf 1.2.16 — أطياف
 
 ## العربية
 
-- **عزل `HOME` وحسابات Electron:** يدعم أطياف الآن توسيع `{profile}` داخل مسارات الملف الشخصي مع ضبط صلاحية `0700` لمجلد `HOME` المُدار، وإضافة خيار **عزل مجلد HOME** اختياريًا في محرر الحساب (مع تحذير من طلب تسجيل الدخول مجددًا وعدم توفر ملفات مثل `.gitconfig` و`.ssh` داخله، ودون تعديل أي حساب حالي تلقائيًا). كما يضيف خيار `--password-store=basic` الاختياري لتطبيقات Electron/Chromium عند الرغبة في فصلها عن Keyring المشترك.
-- **الواجهة والأداء والاستقرار:** إصلاح تسرب لون التحديد في شريط البرامج وحوارات التمرير، وتخفيت الأزرار المعطّلة بشفافية من نفس لوحة الألوان، وتحسين الأداء عبر فهرس جزئي غير مدمّر للعمليات المفتوحة وتخزين `boot_id` مؤقتًا وعدم تحديث الواجهة كل ثانية إلا عند تغيّر الحالة فعليًا.
+- **عزل Keyring / D-Bus عبر `xdg-dbus-proxy`:** يعزل أطياف الآن الوصول إلى `org.freedesktop.secrets` و`org.kde.kwalletd*` عبر `xdg-dbus-proxy --filter` داخل مقبس runtime خاص بكل بروفايل (`0700`) مع تنظيف العملية والمقبس عند الإيقاف أو الانهيار دون ترك عمليات يتيمة، مع السماح لبوابات سطح المكتب والإشعارات وصينية النظام وعمل `xdg-open` مع المتصفح. عند غياب `xdg-dbus-proxy` يمنع الإطلاق الصامت ويعرض تحذيرًا واضحًا في الواجهة.
+- **افتراضيات الملفات الجديدة وترقية القديمة اختياريًا:** أي ملف شخصي جديد (`New profile`) يفعّل افتراضيًا عزل `HOME` (`{profile}/home`) وعزل Keyring/D-Bus، مع إمكانية تعطيلهما من محرر الملف الشخصي. تبقى جميع الملفات الشخصية الحالية دون تعديل تلقائي، مع إضافة زر **تفعيل العزل** لكل ملف قديم غير معزول.
+- **اعتمادية الحزم:** إضافة `xdg-dbus-proxy` إلى اعتماديات حزم `deb` و`rpm` و`pkg.tar.zst`.
 
 ## English
 
-- **Profile `HOME` isolation and Electron credential store:** Atyaf now expands `{profile}` inside profile paths with `0700` permissions for managed `HOME` directories, adds an optional **Isolate HOME folder** helper in the profile editor (warning about re-authentication and unavailable host dotfiles such as `.gitconfig` and `.ssh`, without altering existing profiles), and adds an optional `--password-store=basic` helper for Electron/Chromium apps avoiding shared host Keyring state.
-- **UI, performance, and stability:** Clips Material selection and ripple ink inside scrolled lists and dialogs, dims disabled buttons using existing palette opacity, caches `boot_id`, adds a non-destructive open-launches SQLite index, skips idle timer `notifyListeners()` refreshes when state has not changed, and guards missing profile/application lookups and Flatpak bridge timeout stream cleanup.
+- **Keyring / D-Bus isolation via `xdg-dbus-proxy`:** Atyaf now runs a per-profile `xdg-dbus-proxy --filter` socket (`0700` runtime directory) that blocks access to `org.freedesktop.secrets` and `org.kde.kwalletd*` while allowing desktop portals, notifications, and system tray services, keeping `xdg-open` working with the host browser, and cleaning up the proxy process and socket on stop or crash with zero orphans. If `xdg-dbus-proxy` is missing, isolated launches fail explicitly with a visible UI warning instead of continuing silently.
+- **`New profile` defaults and opt-in upgrade:** New profiles enable `HOME` isolation (`{profile}/home`) and Keyring/D-Bus isolation by default (both toggleable in the profile editor). Existing saved profiles are preserved untouched and include an **Enable isolation** button when unisolated.
+- **Packaging:** Added `xdg-dbus-proxy` as a dependency for `deb`, `rpm`, and `pkg.tar.zst` packages.
 
 ## Packages and verification / الحزم والتحقق
 
-Linux packages target **x86_64** and **aarch64**. Native packages require GTK3, SQLite, Python 3, XDG tools and a working file-chooser portal. Zstandard TAR files require `zstd` on the host. Flatpak uses GNOME 50.
+Linux packages target **x86_64** and **aarch64**. Native packages require GTK3, SQLite, Python 3, XDG tools, `xdg-dbus-proxy`, and a working file-chooser portal. Zstandard TAR files require `zstd` on the host. Flatpak uses GNOME 50.
 
 Download `SHA256SUMS` beside the release assets you need, then run:
 
