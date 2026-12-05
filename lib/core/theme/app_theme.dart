@@ -20,9 +20,23 @@ abstract final class AppTheme {
           outlineVariant: border,
         );
     final buttonStyle = ButtonStyle(
-      backgroundColor: WidgetStatePropertyAll(surface),
-      foregroundColor: WidgetStatePropertyAll(text),
-      side: WidgetStatePropertyAll(BorderSide(color: border)),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? surface.withValues(alpha: 0.55)
+            : surface,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? text.withValues(alpha: 0.38)
+            : text,
+      ),
+      side: WidgetStateProperty.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.disabled)
+              ? border.withValues(alpha: 0.5)
+              : border,
+        ),
+      ),
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       ),
