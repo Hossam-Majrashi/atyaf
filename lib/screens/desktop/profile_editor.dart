@@ -331,8 +331,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
     TextEditingController controller,
     String label, {
     int lines = 1,
+    double bottomPadding = 16,
   }) => Padding(
-    padding: const EdgeInsets.only(bottom: 18),
+    padding: EdgeInsets.only(bottom: bottomPadding),
     child: TextField(
       controller: controller,
       minLines: lines,
@@ -343,6 +344,9 @@ class _ProfileEditorState extends State<ProfileEditor> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final mutedStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.72));
     final labels = {
       'config': l.configPath,
       'data': l.dataPath,
@@ -361,74 +365,77 @@ class _ProfileEditorState extends State<ProfileEditor> {
         FilledButton(onPressed: save, child: Text(l.save)),
       ],
       children: [
-        Text(l.profileHelp),
-        const SizedBox(height: 12),
-        Text(l.tempHelp),
-        const SizedBox(height: 12),
-        Text(l.windowControlsHelp),
-        const SizedBox(height: 24),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: scheme.outline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l.profileHelp, style: mutedStyle),
+              const SizedBox(height: 8),
+              Text(l.tempHelp, style: mutedStyle),
+              const SizedBox(height: 8),
+              Text(l.windowControlsHelp, style: mutedStyle),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
         field(name, l.name),
-        field(arguments, l.arguments, lines: 3),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: useSecretService,
-            icon: const Icon(Icons.lock_outline_rounded),
-            label: Text(l.useSecretService),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: useBasicPasswordStore,
-            icon: const Icon(Icons.key_off_outlined),
-            label: Text(l.useBasicPasswordStore),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: useShadps4BigPicture,
-            icon: const Icon(Icons.sports_esports_outlined),
-            label: Text(l.useShadps4BigPicture),
-          ),
-        ),
-        const SizedBox(height: 18),
-        field(environment, l.environment, lines: 3),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: useMisterDownloadManagerBrowser,
-            icon: const Icon(Icons.download_outlined),
-            label: Text(l.useMisterDownloadManagerBrowser),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Tooltip(
-            message: widget.hasX11Display
-                ? l.windowControlsHelp
-                : l.x11Unavailable,
-            child: OutlinedButton.icon(
-              onPressed: widget.hasX11Display ? useX11WindowControls : null,
-              icon: const Icon(Icons.desktop_windows_outlined),
-              label: Text(l.useX11WindowControls),
+        field(arguments, l.arguments, lines: 3, bottomPadding: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: useSecretService,
+              icon: const Icon(Icons.lock_outline_rounded),
+              label: Text(l.useSecretService),
             ),
-          ),
+            OutlinedButton.icon(
+              onPressed: useBasicPasswordStore,
+              icon: const Icon(Icons.key_off_outlined),
+              label: Text(l.useBasicPasswordStore),
+            ),
+            OutlinedButton.icon(
+              onPressed: useShadps4BigPicture,
+              icon: const Icon(Icons.sports_esports_outlined),
+              label: Text(l.useShadps4BigPicture),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton.icon(
-            onPressed: useNvidiaPrime,
-            icon: const Icon(Icons.memory_outlined),
-            label: Text(l.useNvidiaPrime),
-          ),
+        const SizedBox(height: 20),
+        field(environment, l.environment, lines: 3, bottomPadding: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: useMisterDownloadManagerBrowser,
+              icon: const Icon(Icons.download_outlined),
+              label: Text(l.useMisterDownloadManagerBrowser),
+            ),
+            Tooltip(
+              message: widget.hasX11Display
+                  ? l.windowControlsHelp
+                  : l.x11Unavailable,
+              child: OutlinedButton.icon(
+                onPressed: widget.hasX11Display ? useX11WindowControls : null,
+                icon: const Icon(Icons.desktop_windows_outlined),
+                label: Text(l.useX11WindowControls),
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: useNvidiaPrime,
+              icon: const Icon(Icons.memory_outlined),
+              label: Text(l.useNvidiaPrime),
+            ),
+          ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         field(working, l.workingDirectory),
         SwitchListTile(
           value: paths['home']!.text.trim().isNotEmpty,
@@ -451,32 +458,30 @@ class _ProfileEditorState extends State<ProfileEditor> {
         ),
         if (isolateKeyring && !widget.hasDbusProxy)
           Container(
-            margin: const EdgeInsets.only(top: 4, bottom: 14),
+            margin: const EdgeInsets.only(top: 6, bottom: 16),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.errorContainer,
-              borderRadius: BorderRadius.circular(12),
+              color: scheme.errorContainer,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.warning_amber_rounded,
-                  color: Theme.of(context).colorScheme.onErrorContainer,
+                  color: scheme.onErrorContainer,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     l.keyringProxyMissingWarning,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
+                    style: TextStyle(color: scheme.onErrorContainer),
                   ),
                 ),
               ],
             ),
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         for (final e in paths.entries) field(e.value, labels[e.key]!),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -486,12 +491,8 @@ class _ProfileEditorState extends State<ProfileEditor> {
             label: Text(l.useIsolatedHome),
           ),
         ),
-        const SizedBox(height: 18),
-        if (error != null)
-          Text(
-            error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+        const SizedBox(height: 16),
+        if (error != null) Text(error!, style: TextStyle(color: scheme.error)),
       ],
     );
   }

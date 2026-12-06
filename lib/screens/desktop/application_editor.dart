@@ -74,7 +74,7 @@ class _ApplicationEditorState extends State<ApplicationEditor> {
           controller: name,
           decoration: InputDecoration(labelText: l.name),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         TextField(
           controller: executable,
           readOnly: widget.application.portableRoot != null,
@@ -97,62 +97,90 @@ class _ApplicationEditorState extends State<ApplicationEditor> {
                   ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         Text(l.applicationIcon, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
-        if (iconPng != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ApplicationIconImage(
-              encoded: iconPng!,
-              width: 64,
-              height: 64,
-            ),
-          )
-        else
-          Text(l.automaticIcon),
         Wrap(
-          spacing: 12,
-          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 12,
           children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.image_search_rounded),
-              label: Text(l.chooseApplicationIcon),
-              onPressed: () async {
-                final result = await showDialog<String>(
-                  context: context,
-                  builder: (_) => ApplicationIconPicker(
-                    root:
-                        widget.application.portableRoot ??
-                        p.dirname(executable.text),
-                    entries: widget.entries,
-                  ),
-                );
-                if (result != null && mounted) {
-                  setState(() {
-                    iconPng = result.isEmpty ? null : result;
-                    iconAutomatic = result.isEmpty;
-                  });
-                }
-              },
-            ),
             if (iconPng != null)
-              TextButton(
-                onPressed: () => setState(() {
-                  iconPng = null;
-                  iconAutomatic = true;
-                }),
-                child: Text(l.automaticIcon),
+              Container(
+                width: 68,
+                height: 68,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                child: ApplicationIconImage(
+                  encoded: iconPng!,
+                  width: 56,
+                  height: 56,
+                ),
+              )
+            else
+              Text(
+                l.automaticIcon,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: 0.72),
+                ),
               ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.image_search_rounded),
+                  label: Text(l.chooseApplicationIcon),
+                  onPressed: () async {
+                    final result = await showDialog<String>(
+                      context: context,
+                      builder: (_) => ApplicationIconPicker(
+                        root:
+                            widget.application.portableRoot ??
+                            p.dirname(executable.text),
+                        entries: widget.entries,
+                      ),
+                    );
+                    if (result != null && mounted) {
+                      setState(() {
+                        iconPng = result.isEmpty ? null : result;
+                        iconAutomatic = result.isEmpty;
+                      });
+                    }
+                  },
+                ),
+                if (iconPng != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      iconPng = null;
+                      iconAutomatic = true;
+                    }),
+                    child: Text(l.automaticIcon),
+                  ),
+              ],
+            ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         TextField(
           controller: wmClass,
           decoration: InputDecoration(labelText: l.wmClass),
         ),
-        const SizedBox(height: 12),
-        Text(l.wmClassHelp),
+        const SizedBox(height: 10),
+        Text(
+          l.wmClassHelp,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.72),
+          ),
+        ),
       ],
     );
   }

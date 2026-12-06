@@ -174,11 +174,17 @@ class _AutostartDialogState extends State<AutostartDialog> {
           widget.profile.name,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (busy)
           const LinearProgressIndicator()
         else
-          Text(enabled ? l.autostartEnabled : l.autostartDisabled),
+          Text(
+            enabled ? l.autostartEnabled : l.autostartDisabled,
+            style: TextStyle(
+              color: enabled ? Theme.of(context).colorScheme.primary : null,
+            ),
+          ),
+        const SizedBox(height: 8),
         CheckboxListTile(
           title: Text(l.autostartMinimized),
           subtitle: Text(l.autostartMinimizedHelp),
@@ -189,7 +195,7 @@ class _AutostartDialogState extends State<AutostartDialog> {
         ),
         if (minimized)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(top: 8, bottom: 16),
             child: TextField(
               controller: arguments,
               enabled: editable,
@@ -209,21 +215,41 @@ class _AutostartDialogState extends State<AutostartDialog> {
               }),
             ),
           ),
-        if (notice != null) ...[Text(notice!), const SizedBox(height: 16)],
+        if (notice != null) ...[
+          const SizedBox(height: 8),
+          Text(notice!),
+          const SizedBox(height: 8),
+        ],
         if (error != null) ...[
+          const SizedBox(height: 8),
           Text(
             error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
-          TextButton(
-            onPressed: busy ? null : () => run(load),
-            child: Text(l.retry),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: busy ? null : () => run(load),
+              child: Text(l.retry),
+            ),
           ),
         ],
-        const SizedBox(height: 8),
-        Text(l.autostartHelp),
-        const SizedBox(height: 16),
-        Text(l.autostartIsolationHelp),
+        const SizedBox(height: 12),
+        Text(
+          l.autostartHelp,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          l.autostartIsolationHelp,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.72),
+          ),
+        ),
       ],
     );
   }

@@ -15,6 +15,7 @@ import '../../shared/widgets/desktop_content.dart';
 import 'logs_screen.dart';
 import 'errors_screen.dart';
 import 'application_editor.dart';
+import 'application_icon_image.dart';
 import 'application_icon_picker.dart';
 import 'application_browser.dart';
 import 'profile_editor.dart';
@@ -39,7 +40,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool active = false;
   bool busy = false;
+  bool get locked => active || busy;
   LibraryController get library => widget.library;
   @override
   void initState() {
@@ -60,11 +63,32 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> perform(Future<void> Function() operation) async {
-    if (busy) {
+  Future<T> runBusy<T>(Future<T> Function() operation) async {
+    if (mounted) {
+      setState(() => busy = true);
+    }
+    try {
+      return await operation();
+    } finally {
+      if (mounted) {
+        setState(() => busy = false);
+      }
+    }
+  }
+
+  Future<void> perform(
+    Future<void> Function() operation, {
+    bool showProgress = false,
+  }) async {
+    if (locked) {
       return;
     }
-    setState(() => busy = true);
+    setState(() {
+      active = true;
+      if (showProgress) {
+        busy = true;
+      }
+    });
     try {
       await operation();
       library.refresh();
@@ -133,7 +157,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } finally {
       if (mounted) {
-        setState(() => busy = false);
+        setState(() {
+          active = false;
+          busy = false;
+        });
       }
     }
   }
@@ -177,10 +204,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<String?> chooseExecutable(ManagedSource source) async {
     final files = source.executables;
-    final reviews = <ExecutableReview>[];
-    for (final relative in files) {
-      reviews.add(await library.storage.review(source, relative));
-    }
+    final reviews = await runBusy(() async {
+      final list = <ExecutableReview>[];
+      for (final relative in files) {
+        list.add(await library.storage.review(source, relative));
+      }
+      return list;
+    });
     if (!mounted) {
       return null;
     }
@@ -272,15 +302,19 @@ class _HomeScreenState extends State<HomeScreen> {
         if (directory == null) {
           return;
         }
-        staged = await library.storage.stage(directory, archive: false);
-        executable = await chooseExecutable(staged);
+        final source = await runBusy(
+          () => library.storage.stage(directory, archive: false),
+        );
+        staged = source;
+        executable = await chooseExecutable(source);
       } else if (kind == 'appimage') {
         final path = await pickAppImage();
         if (path == null) {
           return;
         }
-        staged = await library.storage.stageAppImage(path);
-        executable = await chooseExecutable(staged);
+        final source = await runBusy(() => library.storage.stageAppImage(path));
+        staged = source;
+        executable = await chooseExecutable(source);
       } else {
         final path = kind == 'archive'
             ? await pickArchive()
@@ -289,22 +323,29 @@ class _HomeScreenState extends State<HomeScreen> {
           return;
         }
         if (kind == 'archive') {
-          staged = await library.storage.stage(path, archive: true);
-          executable = await chooseExecutable(staged);
+          final source = await runBusy(
+            () => library.storage.stage(path, archive: true),
+          );
+          staged = source;
+          executable = await chooseExecutable(source);
         } else {
-          staged = await library.storage.stageExecutable(path);
-          executable = await chooseExecutable(staged);
+          final source = await runBusy(
+            () => library.storage.stageExecutable(path),
+          );
+          staged = source;
+          executable = await chooseExecutable(source);
         }
       }
       if (executable == null || !mounted) {
         return;
       }
+      final source = staged;
       final selectedIcon = await showDialog<String>(
         context: context,
         builder: (_) => ApplicationIconPicker(
-          root: staged!.root,
+          root: source.root,
           entries: library.entries,
-          notice: appImageIconNotice(staged),
+          notice: appImageIconNotice(source),
         ),
       );
       if (selectedIcon == null || !mounted) {
@@ -313,22 +354,24 @@ class _HomeScreenState extends State<HomeScreen> {
       final iconPng = selectedIcon.isEmpty ? null : selectedIcon;
       final name = await nameDialog(
         kind == 'appimage'
-            ? p.basenameWithoutExtension(staged.source)
+            ? p.basenameWithoutExtension(source.source)
             : p.basename(executable),
       );
       if (name == null) {
         return;
       }
-      final app = await library.applicationsService.addManaged(
-        name,
-        staged,
-        executable,
-        iconPng: iconPng,
+      final app = await runBusy(
+        () => library.applicationsService.addManaged(
+          name,
+          staged!,
+          executable!,
+          iconPng: iconPng,
+        ),
       );
       library.select(app.id);
     } finally {
       if (staged != null) {
-        await library.storage.discard(staged);
+        await runBusy(() => library.storage.discard(staged!));
       }
     }
   }
@@ -339,13 +382,15 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!await confirm(l.stop, l.updateRunning)) {
         return;
       }
-      for (final profile in library.repository.profiles.where(
-        (item) => item.applicationId == app.id,
-      )) {
-        if (library.processes.isRunning(profile.id)) {
-          await library.processes.stop(profile.id);
+      await runBusy(() async {
+        for (final profile in library.repository.profiles.where(
+          (item) => item.applicationId == app.id,
+        )) {
+          if (library.processes.isRunning(profile.id)) {
+            await library.processes.stop(profile.id);
+          }
         }
-      }
+      });
       if (library.updates.isRunning(app)) {
         throw ApplicationRunning();
       }
@@ -408,11 +453,13 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final sourcePath = path;
-    final staged = kind == 'appimage'
-        ? await library.storage.stageAppImage(sourcePath)
-        : kind == 'executable'
-        ? await library.storage.stageExecutable(sourcePath)
-        : await library.storage.stage(sourcePath, archive: kind == 'archive');
+    final staged = await runBusy(
+      () => kind == 'appimage'
+          ? library.storage.stageAppImage(sourcePath)
+          : kind == 'executable'
+          ? library.storage.stageExecutable(sourcePath)
+          : library.storage.stage(sourcePath, archive: kind == 'archive'),
+    );
     try {
       final relative =
           library.updates.preferredExecutable(app, staged) ??
@@ -420,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (relative == null || !mounted) {
         return;
       }
-      await library.storage.review(staged, relative);
+      await runBusy(() => library.storage.review(staged, relative));
       if (!mounted) {
         return;
       }
@@ -461,28 +508,32 @@ class _HomeScreenState extends State<HomeScreen> {
       if (allowed != true) {
         return;
       }
-      final updated = await library.updates.update(app, staged, relative);
+      final updated = await runBusy(
+        () => library.updates.update(app, staged, relative),
+      );
       if (app.iconPng != updated.iconPng || app.iconPng == null) {
-        await library.repository.withExclusiveLock(() async {
-          final current = library.repository.applications
-              .where((item) => item.id == updated.id)
-              .firstOrNull;
-          if (current != null) {
-            await library.entries.refreshIcons(
-              current,
-              library.repository.profiles
-                  .where((profile) => profile.applicationId == current.id)
-                  .toList(),
-            );
-          }
-        });
+        await runBusy(
+          () => library.repository.withExclusiveLock(() async {
+            final current = library.repository.applications
+                .where((item) => item.id == updated.id)
+                .firstOrNull;
+            if (current != null) {
+              await library.entries.refreshIcons(
+                current,
+                library.repository.profiles
+                    .where((profile) => profile.applicationId == current.id)
+                    .toList(),
+              );
+            }
+          }),
+        );
       }
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l.updateSuccess)));
       }
     } finally {
-      await library.storage.discard(staged);
+      await runBusy(() => library.storage.discard(staged));
     }
   }
 
@@ -518,7 +569,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (app == null) {
       return;
     }
-    final review = await library.launcher.approval(profile, app);
+    final review = await runBusy(() => library.launcher.approval(profile, app));
     if (!mounted) {
       return;
     }
@@ -551,12 +602,14 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
     }
-    await library.launcher.launch(
-      profile,
-      app,
-      approval: review,
-      restart: restart,
-      loginArguments: loginArguments,
+    await runBusy(
+      () => library.launcher.launch(
+        profile,
+        app,
+        approval: review,
+        restart: restart,
+        loginArguments: loginArguments,
+      ),
     );
   }
 
@@ -605,13 +658,15 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       'isolateKeyring': true,
     });
-    await library.profilesService.save(updated);
-    final app = library.repository.applications
-        .where((v) => v.id == updated.applicationId)
-        .firstOrNull;
-    if (app != null) {
-      await library.entries.create(app, updated);
-    }
+    await runBusy(() async {
+      await library.profilesService.save(updated);
+      final app = library.repository.applications
+          .where((v) => v.id == updated.applicationId)
+          .firstOrNull;
+      if (app != null) {
+        await library.entries.create(app, updated);
+      }
+    });
     notifyDone();
   }
 
@@ -623,186 +678,231 @@ class _HomeScreenState extends State<HomeScreen> {
         !profile.isolateKeyring;
     final missingProxyWarning =
         profile.isolateKeyring && !library.runtime.hasDbusProxy;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
+    final scheme = Theme.of(context).colorScheme;
+    final lightButtonStyle = OutlinedButton.styleFrom(
+      backgroundColor: scheme.surface.withValues(alpha: 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      profile.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  PopupMenuButton<String>(
+                    tooltip: l.edit,
+                    enabled: !locked,
+                    onSelected: (action) {
+                      if (action == 'logs') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                LogsScreen(library: library, profile: profile),
+                          ),
+                        );
+                        return;
+                      }
+                      perform(() async {
+                        switch (action) {
+                          case 'edit':
+                            await editProfile(profile);
+                          case 'delete':
+                            if (await confirm(l.delete, l.deleteConfirm)) {
+                              await runBusy(
+                                () => library.deleteProfile(profile),
+                              );
+                            }
+                          case 'shortcut':
+                            await runBusy(() => createShortcut(profile));
+                          case 'terminal':
+                            await terminalCommand(profile);
+                          case 'autostart':
+                            await autostart(profile);
+                          case 'removeShortcut':
+                            await runBusy(
+                              () => library.entries.remove(profile.id),
+                            );
+                            notifyDone();
+                          case 'force':
+                            if (await confirm(l.forceKill, l.forceConfirm)) {
+                              await runBusy(
+                                () => library.processes.stop(
+                                  profile.id,
+                                  force: true,
+                                ),
+                              );
+                            }
+                        }
+                      });
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'edit', child: Text(l.edit)),
+                      PopupMenuItem(value: 'logs', child: Text(l.logs)),
+                      PopupMenuItem(value: 'shortcut', child: Text(l.shortcut)),
+                      if (library.terminalCommands != null)
+                        PopupMenuItem(
+                          value: 'terminal',
+                          child: Text(l.terminalCommand),
+                        ),
+                      if (library.autostart != null)
+                        PopupMenuItem(
+                          value: 'autostart',
+                          child: Text(l.autostart),
+                        ),
+                      PopupMenuItem(
+                        value: 'removeShortcut',
+                        child: Text(l.removeShortcut),
+                      ),
+                      if (running && !pending)
+                        PopupMenuItem(value: 'force', child: Text(l.forceKill)),
+                      if (!running)
+                        PopupMenuItem(value: 'delete', child: Text(l.delete)),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: running
+                        ? scheme.primary.withValues(alpha: 0.14)
+                        : Theme.of(context).scaffoldBackgroundColor,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: running
+                          ? scheme.primary.withValues(alpha: 0.4)
+                          : scheme.outline,
+                    ),
+                  ),
                   child: Text(
-                    profile.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    pending
+                        ? l.supervisionPending
+                        : (running ? l.running : l.stopped),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: running
+                          ? scheme.primary
+                          : scheme.onSurface.withValues(alpha: 0.78),
+                    ),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: l.edit,
-                  enabled: !busy,
-                  onSelected: (action) {
-                    if (action == 'logs') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              LogsScreen(library: library, profile: profile),
+              ),
+              if (missingProxyWarning) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        color: scheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l.keyringProxyMissingWarning,
+                          style: TextStyle(color: scheme.onErrorContainer),
                         ),
-                      );
-                      return;
-                    }
-                    perform(() async {
-                      switch (action) {
-                        case 'edit':
-                          await editProfile(profile);
-                        case 'delete':
-                          if (await confirm(l.delete, l.deleteConfirm)) {
-                            await library.deleteProfile(profile);
-                          }
-                        case 'shortcut':
-                          await createShortcut(profile);
-                        case 'terminal':
-                          await terminalCommand(profile);
-                        case 'autostart':
-                          await autostart(profile);
-                        case 'removeShortcut':
-                          await library.entries.remove(profile.id);
-                          notifyDone();
-                        case 'force':
-                          if (await confirm(l.forceKill, l.forceConfirm)) {
-                            await library.processes.stop(
-                              profile.id,
-                              force: true,
-                            );
-                          }
-                      }
-                    });
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'edit', child: Text(l.edit)),
-                    PopupMenuItem(value: 'logs', child: Text(l.logs)),
-                    PopupMenuItem(value: 'shortcut', child: Text(l.shortcut)),
-                    if (library.terminalCommands != null)
-                      PopupMenuItem(
-                        value: 'terminal',
-                        child: Text(l.terminalCommand),
                       ),
-                    if (library.autostart != null)
-                      PopupMenuItem(
-                        value: 'autostart',
-                        child: Text(l.autostart),
-                      ),
-                    PopupMenuItem(
-                      value: 'removeShortcut',
-                      child: Text(l.removeShortcut),
-                    ),
-                    if (running && !pending)
-                      PopupMenuItem(value: 'force', child: Text(l.forceKill)),
-                    if (!running)
-                      PopupMenuItem(value: 'delete', child: Text(l.delete)),
-                  ],
+                    ],
+                  ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              pending
-                  ? l.supervisionPending
-                  : (running ? l.running : l.stopped),
-              style: TextStyle(
-                color: running ? Theme.of(context).colorScheme.primary : null,
-              ),
-            ),
-            if (missingProxyWarning) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: Theme.of(context).colorScheme.onErrorContainer,
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: locked || pending
+                        ? null
+                        : () => perform(
+                            () => running
+                                ? runBusy(
+                                    () => library.processes.stop(profile.id),
+                                  )
+                                : launch(profile),
+                          ),
+                    icon: Icon(
+                      running ? Icons.stop_rounded : Icons.play_arrow_rounded,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        l.keyringProxyMissingWarning,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onErrorContainer,
-                        ),
-                      ),
+                    label: Text(running ? l.stop : l.launch),
+                  ),
+                  OutlinedButton.icon(
+                    style: lightButtonStyle,
+                    onPressed: locked
+                        ? null
+                        : () => perform(
+                            () => createShortcut(profile),
+                            showProgress: true,
+                          ),
+                    icon: const Icon(Icons.app_shortcut_rounded),
+                    label: Text(l.shortcut),
+                  ),
+                  if (library.terminalCommands != null)
+                    OutlinedButton.icon(
+                      style: lightButtonStyle,
+                      onPressed: locked
+                          ? null
+                          : () => perform(() => terminalCommand(profile)),
+                      icon: const Icon(Icons.terminal_rounded),
+                      label: Text(l.terminalCommand),
                     ),
-                  ],
-                ),
+                  if (library.autostart != null)
+                    OutlinedButton.icon(
+                      style: lightButtonStyle,
+                      onPressed: locked
+                          ? null
+                          : () => perform(() => autostart(profile)),
+                      icon: const Icon(Icons.power_settings_new_rounded),
+                      label: Text(l.autostart),
+                    ),
+                  if (needsIsolation)
+                    OutlinedButton.icon(
+                      style: lightButtonStyle,
+                      onPressed: locked || running
+                          ? null
+                          : () => perform(() => enableIsolation(profile)),
+                      icon: const Icon(Icons.shield_outlined),
+                      label: Text(l.enableIsolation),
+                    ),
+                  if (running && !pending)
+                    OutlinedButton.icon(
+                      style: lightButtonStyle,
+                      onPressed: locked
+                          ? null
+                          : () => perform(() => launch(profile, restart: true)),
+                      icon: const Icon(Icons.restart_alt_rounded),
+                      label: Text(l.restart),
+                    ),
+                ],
               ),
             ],
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                FilledButton.icon(
-                  onPressed: busy || pending
-                      ? null
-                      : () => perform(
-                          () => running
-                              ? library.processes.stop(profile.id)
-                              : launch(profile),
-                        ),
-                  icon: Icon(
-                    running ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                  ),
-                  label: Text(running ? l.stop : l.launch),
-                ),
-                OutlinedButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => perform(() => createShortcut(profile)),
-                  icon: const Icon(Icons.app_shortcut_rounded),
-                  label: Text(l.shortcut),
-                ),
-                if (library.terminalCommands != null)
-                  OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => perform(() => terminalCommand(profile)),
-                    icon: const Icon(Icons.terminal_rounded),
-                    label: Text(l.terminalCommand),
-                  ),
-                if (library.autostart != null)
-                  OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => perform(() => autostart(profile)),
-                    icon: const Icon(Icons.power_settings_new_rounded),
-                    label: Text(l.autostart),
-                  ),
-                if (needsIsolation)
-                  OutlinedButton.icon(
-                    onPressed: busy || running
-                        ? null
-                        : () => perform(() => enableIsolation(profile)),
-                    icon: const Icon(Icons.shield_outlined),
-                    label: Text(l.enableIsolation),
-                  ),
-                if (running && !pending)
-                  OutlinedButton.icon(
-                    onPressed: busy
-                        ? null
-                        : () => perform(() => launch(profile, restart: true)),
-                    icon: const Icon(Icons.restart_alt_rounded),
-                    label: Text(l.restart),
-                  ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -847,6 +947,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return Center(child: Text(l.selectApplication));
     }
     final profiles = library.profiles;
+    final scheme = Theme.of(context).colorScheme;
+    final mutedStyle = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.72));
     return CustomScrollView(
       key: ValueKey(app.id),
       slivers: [
@@ -854,28 +957,50 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 16,
-                runSpacing: 12,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    app.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineMedium,
+                  Container(
+                    width: 44,
+                    height: 44,
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: scheme.outline),
+                    ),
+                    child: app.iconPng == null
+                        ? Icon(
+                            app.portableRoot == null
+                                ? Icons.apps_rounded
+                                : Icons.inventory_2_outlined,
+                          )
+                        : ApplicationIconImage(
+                            encoded: app.iconPng!,
+                            width: 36,
+                            height: 36,
+                          ),
                   ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      app.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   PopupMenuButton<String>(
                     tooltip: l.edit,
-                    enabled: !busy,
+                    enabled: !locked,
                     onSelected: (value) => perform(() async {
                       if (value == 'delete') {
                         if (await confirm(
                           l.delete,
                           l.deleteApplicationConfirm,
                         )) {
-                          await library.deleteApplication(app);
+                          await runBusy(() => library.deleteApplication(app));
                         }
                       } else if (value == 'update') {
                         await updateApplication(app);
@@ -888,42 +1013,46 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         );
                         if (updated != null) {
-                          final review = await library.runtime.inspect(
-                            updated.executable,
-                          );
-                          final saved = Application(
-                            id: updated.id,
-                            name: updated.name,
-                            executable: review.path,
-                            portableRoot: updated.portableRoot,
-                            executableRelative: updated.executableRelative,
-                            wmClass: updated.wmClass,
-                            iconPng:
-                                updated.iconPng ??
-                                (updated.iconAutomatic &&
-                                        updated.portableRoot != null
-                                    ? await library.entries.readImage(
-                                        p.join(
-                                          updated.portableRoot!,
-                                          '.DirIcon',
-                                        ),
-                                      )
-                                    : null),
-                            iconAutomatic: updated.iconAutomatic,
-                          );
-                          await library.repository.withExclusiveLock(() async {
-                            library.repository.saveApplication(saved);
-                            if (app.iconPng != saved.iconPng) {
-                              await library.entries.refreshIcons(
-                                saved,
-                                library.repository.profiles
-                                    .where(
-                                      (profile) =>
-                                          profile.applicationId == saved.id,
-                                    )
-                                    .toList(),
-                              );
-                            }
+                          await runBusy(() async {
+                            final review = await library.runtime.inspect(
+                              updated.executable,
+                            );
+                            final saved = Application(
+                              id: updated.id,
+                              name: updated.name,
+                              executable: review.path,
+                              portableRoot: updated.portableRoot,
+                              executableRelative: updated.executableRelative,
+                              wmClass: updated.wmClass,
+                              iconPng:
+                                  updated.iconPng ??
+                                  (updated.iconAutomatic &&
+                                          updated.portableRoot != null
+                                      ? await library.entries.readImage(
+                                          p.join(
+                                            updated.portableRoot!,
+                                            '.DirIcon',
+                                          ),
+                                        )
+                                      : null),
+                              iconAutomatic: updated.iconAutomatic,
+                            );
+                            await library.repository.withExclusiveLock(
+                              () async {
+                                library.repository.saveApplication(saved);
+                                if (app.iconPng != saved.iconPng) {
+                                  await library.entries.refreshIcons(
+                                    saved,
+                                    library.repository.profiles
+                                        .where(
+                                          (profile) =>
+                                              profile.applicationId == saved.id,
+                                        )
+                                        .toList(),
+                                  );
+                                }
+                              },
+                            );
                           });
                         }
                       }
@@ -936,20 +1065,39 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Text(
                 app.executable,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                style: mutedStyle,
               ),
-              Text(
-                app.portableRoot == null
-                    ? l.externalApplication
-                    : l.managedApplication,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: scheme.outline),
+                  ),
+                  child: Text(
+                    app.portableRoot == null
+                        ? l.externalApplication
+                        : l.managedApplication,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: mutedStyle,
+                  ),
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
+              const Divider(),
+              const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -961,14 +1109,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   OutlinedButton.icon(
-                    onPressed: busy ? null : () => perform(() => editProfile()),
+                    onPressed: locked
+                        ? null
+                        : () => perform(() => editProfile()),
                     icon: const Icon(Icons.add_rounded),
                     label: Text(l.newProfile),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(l.desktopIntegrationHelp),
+              const SizedBox(height: 10),
+              Text(l.desktopIntegrationHelp, style: mutedStyle),
               const SizedBox(height: 16),
             ],
           ),
@@ -1008,7 +1158,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: l.errors,
             icon: const Icon(Icons.bug_report_outlined),
-            onPressed: busy
+            onPressed: locked
                 ? null
                 : () => Navigator.push(
                     context,
@@ -1019,7 +1169,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           IconButton(
             tooltip: l.settings,
-            onPressed: busy
+            onPressed: locked
                 ? null
                 : () => Navigator.push(
                     context,
@@ -1057,7 +1207,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 PopupMenuButton<String>(
-                  enabled: !busy,
+                  enabled: !locked,
                   tooltip: l.addApplication,
                   onSelected: (kind) => perform(() => add(kind)),
                   itemBuilder: (_) => [
@@ -1092,23 +1242,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                      border: Border.all(
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 16,
+                        horizontal: 18,
+                        vertical: 12,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.add_rounded),
+                          Icon(
+                            Icons.add_rounded,
+                            color: Theme.of(context).colorScheme.onPrimary,
+                          ),
                           const SizedBox(width: 8),
-                          Text(l.addApplication),
+                          Text(
+                            l.addApplication,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1116,8 +1272,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            if (busy) LinearProgressIndicator(semanticsLabel: l.busy),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 4,
+              child: busy
+                  ? LinearProgressIndicator(semanticsLabel: l.busy)
+                  : null,
+            ),
             Expanded(
               child: ListenableBuilder(
                 listenable: library,
@@ -1168,24 +1329,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
                     return Column(
                       children: [
-                        InkWell(
-                          onTap: () => chooseApplication(applications),
-                          child: InputDecorator(
-                            decoration: InputDecoration(labelText: l.library),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    library.selected!.name,
-                                    overflow: TextOverflow.ellipsis,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => chooseApplication(applications),
+                            child: InputDecorator(
+                              decoration: InputDecoration(labelText: l.library),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      library.selected!.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                                const Icon(Icons.arrow_drop_down_rounded),
-                              ],
+                                  const Icon(Icons.arrow_drop_down_rounded),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 20),
                         Expanded(child: profilePanel(l)),
                       ],
                     );

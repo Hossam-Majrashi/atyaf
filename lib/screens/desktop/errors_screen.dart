@@ -117,54 +117,74 @@ class _ErrorsScreenState extends State<ErrorsScreen> {
                           l.applicationErrors,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
+                        const SizedBox(height: 12),
                         for (final error in errors)
-                          Card(
-                            child: ExpansionTile(
-                              key: ValueKey(error['id']),
-                              title: Text(
-                                error['time'] as String? ?? l.unavailable,
-                              ),
-                              subtitle: Text(
-                                error['detail'] as String? ?? l.unavailable,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      ReportActions(
-                                        library: library,
-                                        fileName:
-                                            'atyaf-error-${error['id']}.txt',
-                                        buildReport: () async =>
-                                            applicationErrorReport(l, error),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(l.logPreview),
-                                      for (final section
-                                          in applicationErrorReport(
-                                            l,
-                                            error,
-                                          )) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Card(
+                              child: ExpansionTile(
+                                shape: const Border(),
+                                collapsedShape: const Border(),
+                                key: ValueKey(error['id']),
+                                title: Text(
+                                  error['time'] as String? ?? l.unavailable,
+                                ),
+                                subtitle: Text(
+                                  error['detail'] as String? ?? l.unavailable,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      4,
+                                      16,
+                                      16,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        ReportActions(
+                                          library: library,
+                                          fileName:
+                                              'atyaf-error-${error['id']}.txt',
+                                          buildReport: () async =>
+                                              applicationErrorReport(l, error),
+                                        ),
+                                        const SizedBox(height: 14),
                                         Text(
-                                          section.title,
+                                          l.logPreview,
                                           style: Theme.of(context)
                                               .textTheme
-                                              .titleMedium,
+                                              .bodySmall,
                                         ),
-                                        SelectableText(
-                                          LogService.previewText(section.text),
-                                        ),
-                                        const SizedBox(height: 12),
+                                        const SizedBox(height: 8),
+                                        for (final section
+                                            in applicationErrorReport(
+                                              l,
+                                              error,
+                                            )) ...[
+                                          Text(
+                                            section.title,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          SelectableText(
+                                            LogService.previewText(
+                                              section.text,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 12),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                       ],
@@ -174,6 +194,7 @@ class _ErrorsScreenState extends State<ErrorsScreen> {
                           l.failedLaunches,
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
+                        const SizedBox(height: 12),
                         for (final item in failed)
                           LaunchLogCard(
                             key: ValueKey(item.$2['id']),

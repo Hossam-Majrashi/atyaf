@@ -254,64 +254,92 @@ class _ApplicationIconPickerState extends State<ApplicationIconPicker> {
               scrollCacheExtent: const ScrollCacheExtent.pixels(200),
               slivers: [
                 SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (widget.notice != null) ...[
-                        Text(widget.notice!),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.notice != null) ...[
+                          Text(widget.notice!),
+                          const SizedBox(height: 12),
+                        ],
+                        Text(
+                          l.applicationIconHelp,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface
+                                    .withValues(alpha: 0.72),
+                              ),
+                        ),
+                        const SizedBox(height: 10),
+                        SelectableText(root),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            Tooltip(
+                              message: l.supportedImageFormats(
+                                extensions.isEmpty
+                                    ? l.unavailable
+                                    : extensions
+                                          .map((item) => item.toUpperCase())
+                                          .join(', '),
+                              ),
+                              child: OutlinedButton.icon(
+                                onPressed: busy ? null : chooseFile,
+                                icon: const Icon(Icons.image_outlined),
+                                label: Text(l.chooseImageFile),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: busy ? null : chooseFolder,
+                              icon: const Icon(Icons.folder_open_rounded),
+                              label: Text(l.chooseImageFolder),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          enabled: !busy,
+                          decoration: InputDecoration(
+                            labelText: l.searchImages,
+                            prefixIcon: const Icon(Icons.search_rounded),
+                          ),
+                          onSubmitted: (value) => setState(() => filter(value)),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 4,
+                          child: busy
+                              ? LinearProgressIndicator(semanticsLabel: l.busy)
+                              : null,
+                        ),
+                        const SizedBox(height: 6),
+                        if (error != null) ...[
+                          Text(
+                            l.error(error!),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              onPressed: busy ? null : scan,
+                              child: Text(l.retry),
+                            ),
+                          ),
+                        ] else if (!busy && filtered.isEmpty)
+                          Text(l.noProjectImages),
+                        if (filtered.isNotEmpty)
+                          Text(
+                            l.imageCount(filtered.length),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         const SizedBox(height: 12),
                       ],
-                      Text(l.applicationIconHelp),
-                      const SizedBox(height: 12),
-                      SelectableText(root),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          Tooltip(
-                            message: l.supportedImageFormats(
-                              extensions.isEmpty
-                                  ? l.unavailable
-                                  : extensions
-                                        .map((item) => item.toUpperCase())
-                                        .join(', '),
-                            ),
-                            child: OutlinedButton.icon(
-                              onPressed: busy ? null : chooseFile,
-                              icon: const Icon(Icons.image_outlined),
-                              label: Text(l.chooseImageFile),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: busy ? null : chooseFolder,
-                            icon: const Icon(Icons.folder_open_rounded),
-                            label: Text(l.chooseImageFolder),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        enabled: !busy,
-                        decoration: InputDecoration(
-                          labelText: l.searchImages,
-                          prefixIcon: const Icon(Icons.search_rounded),
-                        ),
-                        onSubmitted: (value) => setState(() => filter(value)),
-                      ),
-                      const SizedBox(height: 12),
-                      if (busy) LinearProgressIndicator(semanticsLabel: l.busy),
-                      if (error != null) ...[
-                        Text(l.error(error!)),
-                        TextButton(
-                          onPressed: busy ? null : scan,
-                          child: Text(l.retry),
-                        ),
-                      ] else if (!busy && filtered.isEmpty)
-                        Text(l.noProjectImages),
-                      if (filtered.isNotEmpty)
-                        Text(l.imageCount(filtered.length)),
-                      const SizedBox(height: 12),
-                    ],
+                    ),
                   ),
                 ),
                 SliverGrid.builder(

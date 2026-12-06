@@ -160,8 +160,14 @@ class _TerminalCommandDialogState extends State<TerminalCommandDialog> {
         ),
       ],
       children: [
-        Text(l.terminalCommandHelp),
-        const SizedBox(height: 16),
+        Text(
+          l.terminalCommandHelp,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.72),
+          ),
+        ),
+        const SizedBox(height: 14),
         Text(
           widget.profile.name,
           style: Theme.of(context).textTheme.titleMedium,
@@ -180,27 +186,43 @@ class _TerminalCommandDialogState extends State<TerminalCommandDialog> {
             helperMaxLines: 3,
           ),
         ),
-        const SizedBox(height: 16),
-        Text(l.terminalArgumentsHelp),
+        const SizedBox(height: 14),
+        Text(
+          l.terminalArgumentsHelp,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface
+                .withValues(alpha: 0.72),
+          ),
+        ),
         if (busy) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           const LinearProgressIndicator(),
         ],
         if (created case final command?) ...[
-          const SizedBox(height: 20),
-          Text(l.terminalCommandCreated(command.name)),
+          const SizedBox(height: 18),
+          Text(
+            l.terminalCommandCreated(command.name),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 6),
           SelectableText(command.name),
           SelectableText(command.path),
           if (!command.inPath) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text(l.terminalPathMissing),
+            const SizedBox(height: 4),
             SelectableText(l.terminalPathCommand),
           ],
         ],
         if (commands.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text(l.existingTerminalCommands),
+          const SizedBox(height: 18),
+          Text(
+            l.existingTerminalCommands,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 6),
           for (final command in commands) SelectableText(command.path),
+          const SizedBox(height: 6),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
@@ -209,9 +231,9 @@ class _TerminalCommandDialogState extends State<TerminalCommandDialog> {
             ),
           ),
         ],
-        if (notice != null) ...[const SizedBox(height: 16), Text(notice!)],
+        if (notice != null) ...[const SizedBox(height: 14), Text(notice!)],
         if (error != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
             error!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),

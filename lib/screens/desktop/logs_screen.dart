@@ -91,73 +91,78 @@ class _LaunchLogCardState extends State<LaunchLogCard> {
         : DateFormat.yMd(l.localeName)
               .add_Hms()
               .format(DateTime.parse(value as String).toLocal());
-    return Card(
-      child: ExpansionTile(
-        title: Text(
-          l.launchRecord(
-            record['pid'] as int,
-            date(record['start']),
-            date(record['stop']),
-            record['exitCode']?.toString() ?? l.unavailable,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text(
+            l.launchRecord(
+              record['pid'] as int,
+              date(record['start']),
+              date(record['stop']),
+              record['exitCode']?.toString() ?? l.unavailable,
+            ),
           ),
-        ),
-        subtitle: Text(subtitle),
-        children: [
-          if (record['interrupted'] == true)
+          subtitle: Text(subtitle),
+          children: [
+            if (record['interrupted'] == true)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Text(l.lostExitAdvice),
+              ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(l.lostExitAdvice),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: ReportActions(
-              library: widget.library,
-              fileName: 'atyaf-${record['id']}.txt',
-              buildReport: () =>
-                  launchReport(l, widget.library, widget.profile, record),
-            ),
-          ),
-          for (final channel in ['stdout', 'stderr'])
-            if (record[channel] is String)
-              _LogOutput(
-                key: ValueKey('${record['id']}-$channel-${record['stop']}'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: ReportActions(
                 library: widget.library,
-                profileId: widget.profile.id,
-                path: record[channel] as String,
-                title: channel == 'stdout' ? l.stdoutLabel : l.stderrLabel,
-              ),
-          if (record['crashed'] == true)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => setState(
-                      () => core = widget.library.logs.coreInfo(
-                        crashRecord(widget.library, widget.profile, record),
-                      ),
-                    ),
-                    icon: const Icon(Icons.bug_report_outlined),
-                    label: Text(l.loadSystemCrash),
-                  ),
-                  if (core != null)
-                    FutureBuilder<String>(
-                      future: core,
-                      builder: (context, snapshot) => SelectableText(
-                        snapshot.hasError
-                            ? l.error(snapshot.error.toString())
-                            : snapshot.data == null
-                            ? l.busy
-                            : snapshot.data!.isEmpty
-                            ? l.noSystemCrash
-                            : LogService.previewText(snapshot.data!),
-                      ),
-                    ),
-                ],
+                fileName: 'atyaf-${record['id']}.txt',
+                buildReport: () =>
+                    launchReport(l, widget.library, widget.profile, record),
               ),
             ),
-        ],
+            for (final channel in ['stdout', 'stderr'])
+              if (record[channel] is String)
+                _LogOutput(
+                  key: ValueKey('${record['id']}-$channel-${record['stop']}'),
+                  library: widget.library,
+                  profileId: widget.profile.id,
+                  path: record[channel] as String,
+                  title: channel == 'stdout' ? l.stdoutLabel : l.stderrLabel,
+                ),
+            if (record['crashed'] == true)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => setState(
+                        () => core = widget.library.logs.coreInfo(
+                          crashRecord(widget.library, widget.profile, record),
+                        ),
+                      ),
+                      icon: const Icon(Icons.bug_report_outlined),
+                      label: Text(l.loadSystemCrash),
+                    ),
+                    if (core != null)
+                      FutureBuilder<String>(
+                        future: core,
+                        builder: (context, snapshot) => SelectableText(
+                          snapshot.hasError
+                              ? l.error(snapshot.error.toString())
+                              : snapshot.data == null
+                              ? l.busy
+                              : snapshot.data!.isEmpty
+                              ? l.noSystemCrash
+                              : LogService.previewText(snapshot.data!),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -191,11 +196,12 @@ class _LogOutputState extends State<_LogOutput> {
       preview = widget.library.logs.read(widget.path, widget.profileId);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

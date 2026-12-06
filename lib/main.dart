@@ -97,6 +97,17 @@ class AtyafApp extends StatefulWidget {
   State<AtyafApp> createState() => _AtyafAppState();
 }
 
+class _DesktopScrollBehavior extends MaterialScrollBehavior {
+  const _DesktopScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+}
+
 class _AtyafAppState extends State<AtyafApp> with WindowListener {
   final navigator = GlobalKey<NavigatorState>();
   bool closing = false;
@@ -155,6 +166,7 @@ class _AtyafAppState extends State<AtyafApp> with WindowListener {
         return title;
       },
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _DesktopScrollBehavior(),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: widget.preferences.language == null

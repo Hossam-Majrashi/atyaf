@@ -129,62 +129,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final mutedStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72),
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l.settings)),
       body: DesktopContent(
         child: ListView(
           children: [
-            LanguageChoice(preferences: widget.preferences),
-            const SizedBox(height: 24),
-            ThemeChoice(preferences: widget.preferences),
-            const SizedBox(height: 32),
-            Text(
-              l.libraryStorage,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 12),
-            SelectableText(widget.library.runtime.root),
-            const SizedBox(height: 12),
-            Text(l.libraryStorageHelp),
-            const SizedBox(height: 32),
-            Text(l.backup, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 12),
-            Text(l.backupHelp),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => transfer(false),
-                  icon: const Icon(Icons.upload_rounded),
-                  label: Text(l.exportBackup),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 6),
+                    LanguageChoice(preferences: widget.preferences),
+                    const SizedBox(height: 20),
+                    ThemeChoice(preferences: widget.preferences),
+                  ],
                 ),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => transfer(true),
-                  icon: const Icon(Icons.download_rounded),
-                  label: Text(l.importBackup),
-                ),
-              ],
-            ),
-            if (busy) ...[
-              const SizedBox(height: 16),
-              LinearProgressIndicator(semanticsLabel: l.busy),
-            ],
-            const SizedBox(height: 40),
-            const Divider(),
-            const SizedBox(height: 24),
-            Text(l.developer, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 20),
-            Text(
-              DeveloperInfo.name,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l.libraryStorage,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 10),
+                    SelectableText(widget.library.runtime.root),
+                    const SizedBox(height: 10),
+                    Text(l.libraryStorageHelp, style: mutedStyle),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l.backup,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(l.backupHelp, style: mutedStyle),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : () => transfer(false),
+                          icon: const Icon(Icons.upload_rounded),
+                          label: Text(l.exportBackup),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : () => transfer(true),
+                          icon: const Icon(Icons.download_rounded),
+                          label: Text(l.importBackup),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 4,
+                      child: busy
+                          ? LinearProgressIndicator(semanticsLabel: l.busy)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Text(l.developer, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            Text(
+              DeveloperInfo.name,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 12),
             _buildContactItem(
               context,
               icon: Icons.alternate_email_rounded,
@@ -192,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: DeveloperInfo.email,
               onTap: () => _launchUrl('mailto:${DeveloperInfo.email}'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             _buildContactItem(
               context,
               icon: Icons.public_rounded,

@@ -293,7 +293,7 @@ void main() {
         await waitFor(
           () =>
               find.byType(CustomScrollView).evaluate().isNotEmpty &&
-              find.byType(LinearProgressIndicator).evaluate().length == 1,
+              find.byType(LinearProgressIndicator).evaluate().isEmpty,
         );
         if (cancel) {
           await tester.tap(find.text('Cancel'));
@@ -368,7 +368,7 @@ void main() {
           await waitFor(
             () =>
                 find.byType(CustomScrollView).evaluate().isNotEmpty &&
-                find.byType(LinearProgressIndicator).evaluate().length == 1,
+                find.byType(LinearProgressIndicator).evaluate().isEmpty,
           );
           await tester.scrollUntilVisible(
             find.text('images/other.svg'),
