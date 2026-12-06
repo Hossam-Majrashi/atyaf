@@ -1,16 +1,20 @@
-# Atyaf 1.2.16 — أطياف
+# Atyaf 1.2.19 — أطياف
 
 ## العربية
 
-- **عزل Keyring / D-Bus عبر `xdg-dbus-proxy`:** يعزل أطياف الآن الوصول إلى `org.freedesktop.secrets` و`org.kde.kwalletd*` عبر `xdg-dbus-proxy --filter` داخل مقبس runtime خاص بكل بروفايل (`0700`) مع تنظيف العملية والمقبس عند الإيقاف أو الانهيار دون ترك عمليات يتيمة، مع السماح لبوابات سطح المكتب والإشعارات وصينية النظام وعمل `xdg-open` مع المتصفح. عند غياب `xdg-dbus-proxy` يمنع الإطلاق الصامت ويعرض تحذيرًا واضحًا في الواجهة.
-- **افتراضيات الملفات الجديدة وترقية القديمة اختياريًا:** أي ملف شخصي جديد (`New profile`) يفعّل افتراضيًا عزل `HOME` (`{profile}/home`) وعزل Keyring/D-Bus، مع إمكانية تعطيلهما من محرر الملف الشخصي. تبقى جميع الملفات الشخصية الحالية دون تعديل تلقائي، مع إضافة زر **تفعيل العزل** لكل ملف قديم غير معزول.
-- **اعتمادية الحزم:** إضافة `xdg-dbus-proxy` إلى اعتماديات حزم `deb` و`rpm` و`pkg.tar.zst`.
+- **تحسينات شاملة لواجهة سطح المكتب (UI/UX):**
+  - **تدرّج بصري واضح للأزرار:** تمييز الإجراء الأساسي (`Launch` / `Stop`، `Save`، `Next`) بلون الهوية `accent`، وتخفيف الأزرار الثانوية، وإزالة الإطارات الدائرية الدائمة عن أزرار `TextButton` و`IconButton` (بحجم `40×40` وتظليل خفيف عند التمرير بالماوس أو التركيز).
+  - **إصلاح الشريط المضيء وتوهّج التمرير:** تعطيل `scrolledUnderElevation` و`surfaceTint` في الشريط العلوي، وإلغاء توهّج التمرير على Linux، ومنع تفعيل `busy` أثناء انتظار المستخدم داخل الحوارات مع حجز مساحة ثابتة `4px` لمؤشر التقدم لمنع اهتزاز التخطيط.
+  - **تحسين الحوارات وحقول الإدخال:** تكييف ارتفاع `DesktopDialog` مع المحتوى بحد أقصى `86%` (مع إبقاء الارتفاع الكامل لمعرض الأيقونات)، وإضافة حاشية علوية تمنع قصّ التسميات العائمة وتداخلها، وتنظيم محرر الملف الشخصي ومحرر التطبيق.
+  - **تحسين لوحة التطبيقات وباقي الشاشات:** وضع قائمة التطبيقات الجانبية داخل لوحة مرتبة، وعرض أيقونة التطبيق وشارة نوعه في لوحة التفاصيل، وإزالة الخطوط الإضافية داخل بطاقات السجلات والأخطاء، وتنظيم الإعدادات في بطاقات متناسقة مع دعم كامل لاتجاه RTL والعربية.
 
 ## English
 
-- **Keyring / D-Bus isolation via `xdg-dbus-proxy`:** Atyaf now runs a per-profile `xdg-dbus-proxy --filter` socket (`0700` runtime directory) that blocks access to `org.freedesktop.secrets` and `org.kde.kwalletd*` while allowing desktop portals, notifications, and system tray services, keeping `xdg-open` working with the host browser, and cleaning up the proxy process and socket on stop or crash with zero orphans. If `xdg-dbus-proxy` is missing, isolated launches fail explicitly with a visible UI warning instead of continuing silently.
-- **`New profile` defaults and opt-in upgrade:** New profiles enable `HOME` isolation (`{profile}/home`) and Keyring/D-Bus isolation by default (both toggleable in the profile editor). Existing saved profiles are preserved untouched and include an **Enable isolation** button when unisolated.
-- **Packaging:** Added `xdg-dbus-proxy` as a dependency for `deb`, `rpm`, and `pkg.tar.zst` packages.
+- **Desktop UI/UX polish:**
+  - **Clear button hierarchy:** Primary actions (`Launch` / `Stop`, `Save`, `Next`) now use the `accent` fill, secondary actions stay lighter, and `TextButton`/`IconButton` drop permanent pill/circle borders (`40×40` hit target with subtle hover/focus highlight).
+  - **Scroll & progress indicator fixes:** Disabled `AppBar` `scrolledUnderElevation` and `surfaceTint`, disabled overscroll glow on Linux desktop, stopped activating `busy` while waiting inside user dialogs, and reserved a fixed `4px` progress bar slot to prevent layout shift.
+  - **Dialogs & form layout:** `DesktopDialog` now sizes to content up to `86%` max height (keeping full height for the icon gallery), adds top padding so floating labels never clip or collide, and refines spacing across application, profile, autostart, and terminal command dialogs.
+  - **Library & secondary views:** Framed the application sidebar in a clean panel, added app icon and type badge to the details header, removed extra dividers inside log/error expansion cards, and grouped settings into cards with full RTL/Arabic support.
 
 ## Packages and verification / الحزم والتحقق
 
