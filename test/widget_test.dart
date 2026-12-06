@@ -14,6 +14,7 @@ import 'package:atyaf/platform/linux/linux_repository.dart';
 import 'package:atyaf/platform/linux/linux_runtime.dart';
 import 'package:atyaf/platform/linux/linux_managed_storage.dart';
 import 'package:atyaf/screens/desktop/application_browser.dart';
+import 'package:atyaf/screens/desktop/settings_screen.dart';
 import 'package:atyaf/shared/models/library_models.dart';
 import 'package:atyaf/shared/widgets/desktop_content.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1100,7 +1101,12 @@ void main() {
           await tester.scrollUntilVisible(
             find.text('حسام حسن مجرشي'),
             300,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find
+                .descendant(
+                  of: find.byType(SettingsScreen),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
